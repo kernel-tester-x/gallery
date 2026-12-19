@@ -2,6 +2,7 @@ package com.google.ai.edge.gallery.tools.runtime
 
 import android.content.Context
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import java.io.File
 
 internal data class SandboxProbeResult(
@@ -65,12 +66,12 @@ internal object SandboxRuntime {
   ): Pair<Int, String> {
     val outFile = File(context.cacheDir, "sandbox_out_${System.nanoTime()}.log")
     return try {
-      val env = (arrayOf(
+      val env = arrayOf(
         "HOME=${context.filesDir.absolutePath}",
         "TMPDIR=${context.cacheDir.absolutePath}",
         "PATH=/system/bin:/system/xbin",
-      ) + extraEnv)
-      val pid = NativeSpawn.spawn(
+      ) + extraEnv
+      val spawned = NativeSpawn.spawn(
         argv = argv,
         env = env,
         cwd = context.filesDir.absolutePath,
@@ -79,8 +80,13 @@ internal object SandboxRuntime {
         ptyRows = 24,
         ptyColumns = 80,
       )
-      if (pid <= 0) {
-        return pid to "NativeSpawn.spawn failed (pid=$pid)"
+      if (spawned.size < 3 || spawned[0] <= 0) {
+        return -1 to "NativeSpawn.spawn failed: ${spawned.joinToString()}"
+      }
+      val pid = spawned[0]
+      runCatching { ParcelFileDescriptor.adoptFd(spawned[1]).close() }
+      if (spawned[2] >= 0) {
+        runCatching { ParcelFileDescriptor.adoptFd(spawned[2]).close() }
       }
       val exit = NativeSpawn.waitFor(pid, false)
       val text = if (outFile.exists()) outFile.readText(Charsets.UTF_8).trim() else ""

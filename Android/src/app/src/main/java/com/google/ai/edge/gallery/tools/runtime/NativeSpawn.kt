@@ -1,7 +1,7 @@
 package com.google.ai.edge.gallery.tools.runtime
 
 internal object NativeSpawn {
-  const val STILL_RUNNING = -1
+  const val STILL_RUNNING = -2
 
   init {
     System.loadLibrary("pocketspawn")
@@ -15,7 +15,7 @@ internal object NativeSpawn {
     usePty: Boolean,
     ptyRows: Int,
     ptyColumns: Int,
-  ): Int
+  ): IntArray
 
   external fun waitFor(pid: Int, noHang: Boolean): Int
 
