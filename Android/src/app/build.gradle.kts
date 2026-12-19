@@ -102,6 +102,8 @@ dependencies {
   implementation(libs.androidx.compose.navigation)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.kotlin.reflect)
+  implementation("org.apache.commons:commons-compress:1.27.1")
+  implementation("com.github.luben:zstd-jni:1.5.7-12@aar")
   implementation(libs.material.icon.extended)
   implementation(libs.androidx.work.runtime)
   implementation(libs.androidx.datastore)

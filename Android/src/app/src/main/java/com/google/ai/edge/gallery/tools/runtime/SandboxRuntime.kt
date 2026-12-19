@@ -1,0 +1,94 @@
+package com.google.ai.edge.gallery.tools.runtime
+
+import android.content.Context
+import android.os.Build
+import java.io.File
+
+internal data class SandboxProbeResult(
+  val arm64Supported: Boolean,
+  val targetSdk: Int,
+  val nativeDir: String,
+  val binaries: Map<String, Boolean>,
+  val prootExitCode: Int?,
+  val prootOutput: String,
+)
+
+internal object SandboxRuntime {
+  private val REQUIRED_LIBS = listOf(
+    "libpocketspawn.so",
+    "libproot.so",
+    "libprootloader.so",
+    "libtalloc.so",
+    "libandroid-shmem.so",
+  )
+
+  fun probe(context: Context): SandboxProbeResult {
+    val arm64 = supportsArm64Runtime(Build.SUPPORTED_ABIS, System.getProperty("os.arch"))
+    val nativeDir = File(context.applicationInfo.nativeLibraryDir)
+    val binaries = REQUIRED_LIBS.associateWith { File(nativeDir, it).let { f -> f.exists() && f.canExecute() } }
+    val prootFile = File(nativeDir, "libproot.so")
+    val (exitCode, output) =
+      if (arm64 && prootFile.exists()) {
+        runCommand(
+          context = context,
+          argv = arrayOf(prootFile.absolutePath, "--version"),
+          extraEnv = arrayOf(
+            "PROOT_LOADER=${File(nativeDir, "libprootloader.so").absolutePath}",
+            "PROOT_TMP_DIR=${context.cacheDir.absolutePath}",
+            "LD_LIBRARY_PATH=${nativeDir.absolutePath}",
+          ),
+        )
+      } else {
+        null to "Skipped: arm64=$arm64, libproot.so exists=${prootFile.exists()}"
+      }
+    return SandboxProbeResult(
+      arm64Supported = arm64,
+      targetSdk = context.applicationInfo.targetSdkVersion,
+      nativeDir = nativeDir.absolutePath,
+      binaries = binaries,
+      prootExitCode = exitCode,
+      prootOutput = output,
+    )
+  }
+
+  fun runShell(context: Context, command: String): Pair<Int, String> {
+    return runCommand(
+      context = context,
+      argv = arrayOf("/system/bin/sh", "-c", command),
+    )
+  }
+
+  private fun runCommand(
+    context: Context,
+    argv: Array<String>,
+    extraEnv: Array<String> = emptyArray(),
+  ): Pair<Int, String> {
+    val outFile = File(context.cacheDir, "sandbox_out_${System.nanoTime()}.log")
+    return try {
+      val env = (arrayOf(
+        "HOME=${context.filesDir.absolutePath}",
+        "TMPDIR=${context.cacheDir.absolutePath}",
+        "PATH=/system/bin:/system/xbin",
+      ) + extraEnv)
+      val pid = NativeSpawn.spawn(
+        argv = argv,
+        env = env,
+        cwd = context.filesDir.absolutePath,
+        outputPath = outFile.absolutePath,
+        usePty = false,
+        ptyRows = 24,
+        ptyColumns = 80,
+      )
+      if (pid <= 0) {
+        return pid to "NativeSpawn.spawn failed (pid=$pid)"
+      }
+      val exit = NativeSpawn.waitFor(pid, false)
+      val text = if (outFile.exists()) outFile.readText(Charsets.UTF_8).trim() else ""
+      exit to text.ifEmpty { "(no output)" }
+    } catch (t: Throwable) {
+      -1 to "${t.javaClass.simpleName}: ${t.message}"
+    } finally {
+      outFile.delete()
+    }
+  }
+}
