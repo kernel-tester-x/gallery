@@ -1,4 +1,4 @@
-﻿package com.jarves.mh.ui
+package com.jarves.mh.ui
 
 import android.content.Context
 import androidx.annotation.StringRes
