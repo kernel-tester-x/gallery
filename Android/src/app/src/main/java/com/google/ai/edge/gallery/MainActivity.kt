@@ -8,6 +8,7 @@ package com.google.ai.edge.gallery
 import android.animation.ObjectAnimator
 import android.content.ComponentCallbacks2
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.View
