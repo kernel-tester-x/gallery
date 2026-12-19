@@ -31,6 +31,7 @@ plugins {
 android {
   namespace = "com.google.ai.edge.gallery"
   compileSdk { this.version = release(37) { minorApiLevel = 1 } }
+  ndkVersion = "28.2.13676358"
 
   defaultConfig {
     applicationId = "com.google.aiedge.gallery"
@@ -49,6 +50,7 @@ android {
     buildConfigField("String", "FEEDBACK_API_KEY", "\"\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    ndk.abiFilters += "arm64-v8a"
   }
 
   buildTypes {
@@ -66,7 +68,19 @@ android {
     compose = true
     buildConfig = true
   }
-  packaging { jniLibs { pickFirsts.add("**/liblitertlm_jni.so") } }
+  externalNativeBuild {
+    cmake {
+      path = file("src/main/cpp/CMakeLists.txt")
+      version = "3.22.1"
+    }
+  }
+  packaging {
+    jniLibs {
+      pickFirsts.add("**/liblitertlm_jni.so")
+      useLegacyPackaging = true
+    }
+  }
+  androidResources { noCompress += "zst" }
 }
 
 kotlin {
