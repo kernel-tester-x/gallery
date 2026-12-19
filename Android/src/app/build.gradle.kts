@@ -32,6 +32,7 @@ android {
   namespace = "com.google.ai.edge.gallery"
   compileSdk { this.version = release(37) { minorApiLevel = 1 } }
   ndkVersion = "28.2.13676358"
+  ndkVersion = "28.2.13676358"
 
   defaultConfig {
     applicationId = "com.jarves.mh.local"
@@ -61,6 +62,14 @@ android {
     }
   }
 
+  flavorDimensions += "distribution"
+  productFlavors {
+    create("online") {
+      dimension = "distribution"
+      buildConfigField("boolean", "OFFLINE_RUNTIME_BUNDLES", "false")
+    }
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = false
@@ -72,6 +81,7 @@ android {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
   }
+  androidResources { noCompress += "zst" }
   androidResources { noCompress += "zst" }
   buildFeatures {
     compose = true
