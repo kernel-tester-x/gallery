@@ -1,30 +1,20 @@
 /*
  * Copyright 2025 Google LLC
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Licensed under the Apache License, Version 2.0
  */
 
 package com.google.ai.edge.gallery
 
 import android.animation.ObjectAnimator
+import android.content.ComponentCallbacks2
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
@@ -34,20 +24,32 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.animation.doOnEnd
 import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.ai.edge.gallery.common.PermissionsResultListener
 import com.google.ai.edge.gallery.common.VirtualDevicePermissionsHost
@@ -58,6 +60,9 @@ import com.google.ai.edge.gallery.ui.theme.SystemBars
 import com.google.ai.edge.litertlm.ExperimentalApi
 import com.google.ai.edge.litertlm.ExperimentalFlags
 import com.google.firebase.analytics.FirebaseAnalytics
+import com.jarves.mh.ui.MainViewModel
+import com.jarves.mh.ui.PocketDevApp
+import com.jarves.mh.ui.theme.PocketTheme
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlinx.coroutines.delay
@@ -67,6 +72,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity(), VirtualDevicePermissionsHost {
 
   private val modelManagerViewModel: ModelManagerViewModel by viewModels()
+  private val kintixViewModel: MainViewModel by viewModels()
   private val permissionsResultListeners = CopyOnWriteArraySet<PermissionsResultListener>()
   private var splashScreenAboutToExit: Boolean = false
   private var contentSet: Boolean = false
@@ -80,54 +86,83 @@ class MainActivity : ComponentActivity(), VirtualDevicePermissionsHost {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    // We intentionally pass null to discard the saved instance state bundle.
-    // This prevents Jetpack Compose from automatically restoring the previous screen
-    // and forces the app to start cleanly on the Home Screen after an OS kill.
     super.onCreate(null)
 
-    // Debug: Dump all intent extras to see what FCM unloads
     intent.extras?.let { extras ->
       for (key in extras.keySet()) {
         Log.d(TAG, "onCreate Extra -> Key: $key, Value: ${extras.get(key)}")
       }
     }
 
-    // Convert FCM Console data extras to intent data for GalleryNavGraph to pick up
     intent.getStringExtra("deeplink")?.let { link ->
       Log.d(TAG, "onCreate: Found deeplink extra: $link")
       if (link.startsWith("http://") || link.startsWith("https://")) {
-        val browserIntent = Intent(Intent.ACTION_VIEW, link.toUri())
-        startActivity(browserIntent)
+        startActivity(Intent(Intent.ACTION_VIEW, link.toUri()))
       } else {
         intent.data = link.toUri()
       }
     }
 
     fun setContent() {
-      if (contentSet) {
-        return
-      }
+      if (contentSet) return
 
       setContent {
-        GalleryTheme {
-          Surface(modifier = Modifier.fillMaxSize()) {
-            GalleryApp(modelManagerViewModel = modelManagerViewModel)
-            // Asks before downloading over mobile data, whichever screen started the download.
-            MobileDataDownloadConfirmationHost(modelManagerViewModel = modelManagerViewModel)
+        var showKintix by rememberSaveable { mutableStateOf(false) }
+        val kintixState by kintixViewModel.state.collectAsStateWithLifecycle()
 
-            // Fade out a "mask" that has the same color as the background of the splash screen
-            // to reveal the actual app content.
-            var startMaskFadeout by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) { startMaskFadeout = true }
-            AnimatedVisibility(
-              !startMaskFadeout,
-              enter = fadeIn(animationSpec = snap(0)),
-              exit =
-                fadeOut(animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing)),
-            ) {
-              Box(
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-              )
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides this) {
+          GalleryTheme {
+            Surface(modifier = Modifier.fillMaxSize()) {
+              Box(modifier = Modifier.fillMaxSize()) {
+                if (showKintix) {
+                  PocketTheme(themeMode = kintixState.themeMode) {
+                    PocketDevApp(kintixViewModel)
+                  }
+                } else {
+                  GalleryApp(modelManagerViewModel = modelManagerViewModel)
+                  MobileDataDownloadConfirmationHost(modelManagerViewModel = modelManagerViewModel)
+                }
+
+                // Quick mode switcher pill (styled with liquid glass in Phase 4)
+                Surface(
+                  modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 12.dp),
+                  shape = RoundedCornerShape(999.dp),
+                  tonalElevation = 6.dp,
+                  shadowElevation = 8.dp,
+                  color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  ) {
+                    FilterChip(
+                      selected = !showKintix,
+                      onClick = { showKintix = false },
+                      label = { Text("Gallery AI") },
+                    )
+                    FilterChip(
+                      selected = showKintix,
+                      onClick = { showKintix = true },
+                      label = { Text("Kintix Studio") },
+                    )
+                  }
+                }
+
+                var startMaskFadeout by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { startMaskFadeout = true }
+                AnimatedVisibility(
+                  !startMaskFadeout,
+                  enter = fadeIn(animationSpec = snap(0)),
+                  exit = fadeOut(animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing)),
+                ) {
+                  Box(
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                  )
+                }
+              }
             }
           }
         }
@@ -135,41 +170,19 @@ class MainActivity : ComponentActivity(), VirtualDevicePermissionsHost {
 
       @OptIn(ExperimentalApi::class)
       ExperimentalFlags.enableBenchmark = false
-
       contentSet = true
     }
 
     modelManagerViewModel.loadModelAllowlist()
-
-    // Show splash screen.
     val splashScreen = installSplashScreen()
 
-    // Set the content when the system-provided splash screen is not shown.
-    //
-    // This is necessary on some Android versions where the splash screen is optimized away (e.g.,
-    // after a force-quit) to ensure the main content is displayed immediately and correctly.
     lifecycleScope.launch {
       delay(1000)
-      if (!splashScreenAboutToExit) {
-        setContent()
-      }
+      if (!splashScreenAboutToExit) setContent()
     }
 
-    // Cross-fade transition from the splash screen to the main content.
-    //
-    // The logic performs the following key actions:
-    // 1. Synchronizes Timing: It calculates the remaining duration of the default icon
-    //    animation. It then delays its own animations to ensure the custom fade-out begins just
-    //    before the original icon animation would have finished.
-    // 2. Initiates a cross-fade:
-    //    - Fade out the splash screen.
-    //    - Fade in the main content.
-    // 3. Cleans up: An `onEnd` listener on the fade-out animator calls
-    //    `splashScreenView.remove()` to properly remove the splash screen from the view hierarchy
-    //    once it's fully transparent.
     splashScreen.setOnExitAnimationListener { splashScreenView ->
       splashScreenAboutToExit = true
-
       val now = System.currentTimeMillis()
       val iconAnimationStartMs = splashScreenView.iconAnimationStartMillis
       val duration = splashScreenView.iconAnimationDurationMillis
@@ -179,35 +192,22 @@ class MainActivity : ComponentActivity(), VirtualDevicePermissionsHost {
       fadeOut.doOnEnd { splashScreenView.remove() }
       lifecycleScope.launch {
         val setContentDelay = duration - (now - iconAnimationStartMs) - 300
-        if (setContentDelay > 0) {
-          delay(setContentDelay)
-        }
+        if (setContentDelay > 0) delay(setContentDelay)
         setContent()
         fadeOut.start()
       }
     }
 
     SystemBars.configureEdgeToEdge(window)
-    // Keep the screen on while the app is running for better demo experience.
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-
-    // Debug: Dump all intent extras to see what FCM unloads
-    intent.extras?.let { extras ->
-      for (key in extras.keySet()) {
-        Log.d(TAG, "onNewIntent Extra -> Key: $key, Value: ${extras.get(key)}")
-      }
-    }
-
     intent.getStringExtra("deeplink")?.let { link ->
-      Log.d(TAG, "onNewIntent: Found deeplink extra: $link")
       if (link.startsWith("http://") || link.startsWith("https://")) {
-        val browserIntent = Intent(Intent.ACTION_VIEW, link.toUri())
-        startActivity(browserIntent)
+        startActivity(Intent(Intent.ACTION_VIEW, link.toUri()))
       } else {
         intent.data = link.toUri()
       }
@@ -228,7 +228,6 @@ class MainActivity : ComponentActivity(), VirtualDevicePermissionsHost {
 
   override fun onResume() {
     super.onResume()
-
     firebaseAnalytics?.logEvent(
       FirebaseAnalytics.Event.APP_OPEN,
       bundleOf(
@@ -238,6 +237,14 @@ class MainActivity : ComponentActivity(), VirtualDevicePermissionsHost {
         "device_model" to Build.MODEL,
       ),
     )
+  }
+
+  @Suppress("DEPRECATION")
+  override fun onTrimMemory(level: Int) {
+    super.onTrimMemory(level)
+    if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+      kintixViewModel.releaseMemoryCaches()
+    }
   }
 
   companion object {
