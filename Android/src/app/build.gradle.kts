@@ -49,6 +49,12 @@ android {
     manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher"
 
     buildConfigField("String", "FEEDBACK_API_KEY", "\"\"")
+    buildConfigField("boolean", "IS_PLAY_BUILD", "false")
+    buildConfigField("String", "PRIVACY_POLICY_URL", "\"https://github.com/kernel-tester-x/Mobile-Harness/blob/main/PRIVACY.md\"")
+    buildConfigField("String", "RUNTIME_RELEASE_BASE_URL", "\"https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4\"")
+    buildConfigField("String", "APP_UPDATE_MANIFEST_URL", "\"https://github.com/techjarves/Mobile-Harness/releases/latest/download/mobile-harness-update.json\"")
+    buildConfigField("String", "APP_VARIANT", "\"online\"")
+    buildConfigField("String", "TEST_OPENROUTER_API_KEY", "\"\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -109,6 +115,8 @@ dependencies {
   implementation(libs.androidx.work.runtime)
   implementation(libs.androidx.datastore)
   implementation(libs.com.google.code.gson)
+  implementation("org.apache.commons:commons-compress:1.27.1")
+  implementation("com.github.luben:zstd-jni:1.5.7-12@aar")
   implementation(libs.androidx.lifecycle.process)
   implementation(libs.androidx.security.crypto)
   implementation(libs.androidx.webkit)
