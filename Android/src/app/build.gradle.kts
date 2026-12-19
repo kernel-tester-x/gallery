@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2025 Google LLC
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -31,11 +31,13 @@ plugins {
 android {
   namespace = "com.google.ai.edge.gallery"
   compileSdk { this.version = release(37) { minorApiLevel = 1 } }
+  ndkVersion = "28.2.13676358"
 
   defaultConfig {
-    applicationId = "com.google.aiedge.gallery"
+    applicationId = "com.jarves.mh.local"
     minSdk = 31
-    targetSdk = 37
+    targetSdk = 28
+    ndk { abiFilters += "arm64-v8a" }
     versionCode = 60
     versionName = "1.0.25"
 
@@ -51,6 +53,14 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
+  flavorDimensions += "distribution"
+  productFlavors {
+    create("online") {
+      dimension = "distribution"
+      buildConfigField("boolean", "OFFLINE_RUNTIME_BUNDLES", "false")
+    }
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = false
@@ -62,11 +72,12 @@ android {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
   }
+  androidResources { noCompress += "zst" }
   buildFeatures {
     compose = true
     buildConfig = true
   }
-  packaging { jniLibs { pickFirsts.add("**/liblitertlm_jni.so") } }
+  packaging { jniLibs { useLegacyPackaging = true; pickFirsts.add("**/liblitertlm_jni.so") } }
 }
 
 kotlin {
