@@ -330,29 +330,30 @@ fun HomeScreen(
               }
               Spacer(modifier = Modifier.height(16.dp))
               Row(modifier = Modifier.fillMaxWidth()) {
+                SquareDrawerItem(
+                  label = "Tools",
+                  description = "Developer tools and Ubuntu runtime",
+                  icon = Icons.Rounded.Build,
+                  onClick = {
+                    scope.launch { drawerState.close() }
+                    scope.launch {
+                      delay(50)
+                      onToolsClicked()
+                    }
+                  },
+                  modifier = Modifier.weight(1f),
+                  iconBrush =
+                    linearGradient(
+                      colors =
+                        listOf(
+                          MaterialTheme.customColors.taskBgGradientColors[0][0],
+                          MaterialTheme.customColors.taskBgGradientColors[0][1],
+                        ),
+                    ),
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.weight(1f))
               }
-              Spacer(modifier = Modifier.height(16.dp))
-              SquareDrawerItem(
-                label = "Tools",
-                description = "Developer tools and Ubuntu runtime",
-                icon = Icons.Rounded.Build,
-                onClick = {
-                  scope.launch { drawerState.close() }
-                  scope.launch {
-                    delay(50)
-                    onToolsClicked()
-                  }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                iconBrush =
-                  linearGradient(
-                    colors =
-                      listOf(
-                        MaterialTheme.customColors.taskBgGradientColors[0][0],
-                        MaterialTheme.customColors.taskBgGradientColors[0][1],
-                      ),
-                  ),
-              )
             }
           }
         },

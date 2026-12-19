@@ -284,7 +284,7 @@ object ModelUtils {
   }
 
   private val GENERIC_MODEL_STEMS = setOf("model", "weights", "checkpoint", "adapter")
-  private val SUPPORTED_MODEL_EXTENSIONS = listOf(".litertlm", ".task")
+  private val SUPPORTED_MODEL_EXTENSIONS = listOf(".litertlm", ".task", ".gguf")
   private const val MAX_STORAGE_FILE_NAME_LENGTH = 96
 
   /**

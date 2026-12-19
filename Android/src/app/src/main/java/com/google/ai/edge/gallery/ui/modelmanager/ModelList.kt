@@ -15,6 +15,15 @@
  */
 
 package com.google.ai.edge.gallery.ui.modelmanager
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 // import androidx.compose.ui.tooling.preview.Preview
 // import com.google.ai.edge.gallery.ui.preview.PreviewModelManagerViewModel
@@ -138,6 +147,12 @@ fun ModelList(
   val modelListProgress = headerAnimation.modelListProgress
   val modelItemExpandedStates = remember { mutableStateMapOf<String, Boolean>() }
 
+  var modelSearchQuery by remember { mutableStateOf("") }
+  val filteredModels = remember(models, modelSearchQuery) {
+    val q = modelSearchQuery.trim()
+    if (q.isEmpty()) models else models.filter { it.name.contains(q, ignoreCase = true) }
+  }
+
   Box(
     contentAlignment = Alignment.BottomEnd,
     modifier = Modifier.background(color = getTaskBgColor(task = task)),
@@ -160,21 +175,45 @@ fun ModelList(
       // Title for recommended models.
       if (!models.isEmpty()) {
         item(key = "recommendedModelsTitle") {
-          Text(
-            stringResource(R.string.model_list_recommended_models_title),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelLarge,
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier =
-              Modifier.padding(horizontal = 16.dp, vertical = 8.dp).graphicsLayer {
-                alpha = modelListProgress
-                translationY = (CONTENT_ANIMATION_OFFSET * (1 - modelListProgress)).toPx()
+              Modifier.fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .graphicsLayer {
+                  alpha = modelListProgress
+                  translationY = (CONTENT_ANIMATION_OFFSET * (1 - modelListProgress)).toPx()
+                },
+          ) {
+            Text(
+              stringResource(R.string.model_list_recommended_models_title),
+              color = MaterialTheme.colorScheme.onSurface,
+              style = MaterialTheme.typography.labelLarge,
+              modifier = Modifier.weight(1f).padding(start = 8.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            OutlinedTextField(
+              value = modelSearchQuery,
+              onValueChange = { modelSearchQuery = it },
+              singleLine = true,
+              placeholder = { Text("Search", style = MaterialTheme.typography.bodySmall) },
+              leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Search models") },
+              trailingIcon = {
+                if (modelSearchQuery.isNotEmpty()) {
+                  IconButton(onClick = { modelSearchQuery = "" }) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                  }
+                }
               },
-          )
+              textStyle = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.weight(1.2f),
+            )
+          }
         }
       }
 
       // List of models within a task.
-      items(items = models) { model ->
+      items(items = filteredModels) { model ->
         if (!model.isVariant) {
           val expanded = modelItemExpandedStates.getOrDefault(model.name, null)
           ModelItem(
