@@ -101,6 +101,8 @@ import com.google.ai.edge.gallery.ui.modelmanager.asModelSelectionHost
 import com.google.ai.edge.gallery.ui.modelmanager.candidatesFor
 import com.google.ai.edge.gallery.ui.modelmanager.isSavedModelSelectionComplete
 import com.google.ai.edge.gallery.ui.modelmanager.stopActiveVoicePreview
+import com.google.ai.edge.gallery.tools.ToolsScreen
+import com.google.ai.edge.gallery.tools.ToolsTerminalScreen
 import com.google.ai.edge.gallery.ui.notifications.NotificationsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -119,6 +121,8 @@ private const val ARG_FOCUS_MODEL = "focus_model"
 private const val ARG_OPEN_TRY_IT = "open_try_it"
 private const val ARG_DEEP_LINK_SOURCE = "deep_link_source"
 private const val ROUTE_NOTIFICATIONS = "notifications"
+private const val ROUTE_TOOLS = "tools"
+private const val ROUTE_TERMINAL = "terminal"
 private const val ENTER_ANIMATION_DURATION_MS = 500
 private val ENTER_ANIMATION_EASING = EaseOutExpo
 private const val ENTER_ANIMATION_DELAY_MS = 100
@@ -230,8 +234,22 @@ fun GalleryNavHost(
           )
         },
         onModelsClicked = { navController.navigate(ROUTE_MODEL_MANAGER) },
+        onToolsClicked = { navController.navigate(ROUTE_TOOLS) },
         onNotificationsClicked = { navController.navigate(ROUTE_NOTIFICATIONS) },
         modifier = modifier,
+      )
+    }
+
+    // Tools & Terminal (Feature 2)
+    composable(route = ROUTE_TOOLS) {
+      ToolsScreen(
+        onBack = { navController.popBackStack() },
+        onOpenTerminal = { navController.navigate(ROUTE_TERMINAL) },
+      )
+    }
+    composable(route = ROUTE_TERMINAL) {
+      ToolsTerminalScreen(
+        onBack = { navController.popBackStack() },
       )
     }
 
