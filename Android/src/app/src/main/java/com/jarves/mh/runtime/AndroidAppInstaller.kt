@@ -1,4 +1,4 @@
-package com.jarves.mh.runtime
+﻿package com.jarves.mh.runtime
 
 import android.app.PendingIntent
 import android.content.Context
@@ -9,7 +9,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
 import androidx.core.content.FileProvider
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.ui.AppStrings
 import java.io.File
 import java.security.MessageDigest

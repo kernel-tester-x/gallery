@@ -1,11 +1,11 @@
-package com.jarves.mh.runtime
+﻿package com.jarves.mh.runtime
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.widget.Toast
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.ui.AppStrings
 
 class AndroidAppInstallReceiver : BroadcastReceiver() {

@@ -1,7 +1,7 @@
-package com.jarves.mh.runtime
+﻿package com.jarves.mh.runtime
 
 import android.content.Context
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.model.ChangeItem
 import com.jarves.mh.ui.AppStrings
 import com.jarves.mh.model.DiffLine
@@ -149,7 +149,7 @@ class WorkspaceCheckpoints(
                     DiffLineType.INFO,
                     text(
                         R.string.rt_diff_too_large,
-                        "Diff is too large to display (${before.size} → ${after.size} lines). Undo and Keep still work.",
+                        "Diff is too large to display (${before.size} â†’ ${after.size} lines). Undo and Keep still work.",
                         before.size,
                         after.size,
                     ),
@@ -208,7 +208,7 @@ class WorkspaceCheckpoints(
             } else {
                 val start = index
                 while (index < lines.size && !visible[index]) index++
-                result += DiffLine(DiffLineType.INFO, "… ${index - start} unchanged lines …")
+                result += DiffLine(DiffLineType.INFO, "â€¦ ${index - start} unchanged lines â€¦")
             }
         }
         return result

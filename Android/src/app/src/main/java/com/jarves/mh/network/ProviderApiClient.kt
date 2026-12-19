@@ -1,7 +1,7 @@
-package com.jarves.mh.network
+﻿package com.jarves.mh.network
 
 import android.content.Context
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.model.ProviderProtocol
 import com.jarves.mh.ui.AppStrings
 import org.json.JSONArray
@@ -313,8 +313,8 @@ class ProviderApiClient(private val context: Context? = null) {
         }.getOrNull().orEmpty()
         if (extracted.isBlank()) return null
         return extracted
-            .replace(Regex("(?i)bearer\\s+\\S+"), "Bearer ••••")
-            .replace(Regex("(?i)sk-[a-z0-9_-]{8,}"), "sk-••••")
+            .replace(Regex("(?i)bearer\\s+\\S+"), "Bearer â€¢â€¢â€¢â€¢")
+            .replace(Regex("(?i)sk-[a-z0-9_-]{8,}"), "sk-â€¢â€¢â€¢â€¢")
             .replace(Regex("\\s+"), " ")
             .trim()
             .take(280)

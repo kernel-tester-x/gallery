@@ -1,9 +1,9 @@
-package com.jarves.mh.runtime
+﻿package com.jarves.mh.runtime
 
 import android.content.Context
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.ui.AppStrings
 import com.jarves.mh.model.ChangeItem
 import com.jarves.mh.model.ChatMessage
@@ -140,7 +140,7 @@ class DshRuntimeBridge(
             }
             val installed = installer.installedRuntime()
             check(installer.isAgentInstalled(com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS)) {
-                "DeepSeek Harness is not installed. Open Settings → Coding agent to install it."
+                "DeepSeek Harness is not installed. Open Settings â†’ Coding agent to install it."
             }
             installer.ensureDshAndroidCompatibility()
             val workspace = checkpoints.ensureWorkspace(projectId)
@@ -633,7 +633,7 @@ class DshRuntimeBridge(
             sb.appendLine("MH Local globally configures Gradle to use the SDK's ARM64 aapt2. Do not use x86_64 Maven aapt2 or add android.aapt2FromMavenOverride to the project.")
             sb.appendLine("Build debug APKs directly using `gradle --no-daemon --max-workers=2 -Pandroid.aapt2FromMavenOverride=/root/android-sdk/build-tools/35.0.0/aapt2 assembleDebug --console=plain`; do not ask the user to install Android Studio, SDK, Gradle, ADB, or Termux.")
         } else {
-            sb.appendLine("The optional Android build toolchain is not installed yet. You may create Android project files, or advise the user to enable Android Tools in Settings → Developer tools to compile on-device.")
+            sb.appendLine("The optional Android build toolchain is not installed yet. You may create Android project files, or advise the user to enable Android Tools in Settings â†’ Developer tools to compile on-device.")
         }
         val extraTools = buildList {
             if (installer.isStackInstalled(DevStack.CPP)) add("C/C++ (`gcc-10`, `g++-10`, `cmake`, `make`, `gdb`)")
@@ -690,7 +690,7 @@ class DshRuntimeBridge(
         lastForegroundProgressAt = now
         val detail = detailRaw.replace(Regex("\\s+"), " ").trim().take(110)
         val elapsedMs = taskStartedAtElapsedRealtime.takeIf { it > 0 }?.let { now - it } ?: 0L
-        val text = if (elapsedMs > 0L) "$detail · ${formatElapsedShort(elapsedMs)}" else detail
+        val text = if (elapsedMs > 0L) "$detail Â· ${formatElapsedShort(elapsedMs)}" else detail
         runCatching {
             context.startService(
                 android.content.Intent(context, RuntimeExecutionService::class.java)

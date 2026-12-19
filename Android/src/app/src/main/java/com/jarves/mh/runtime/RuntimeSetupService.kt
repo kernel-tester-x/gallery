@@ -1,4 +1,4 @@
-package com.jarves.mh.runtime
+﻿package com.jarves.mh.runtime
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,8 +9,8 @@ import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import com.jarves.mh.MainActivity
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.MainActivity
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.data.AppPreferences
 import com.jarves.mh.model.DevStack
 import com.jarves.mh.ui.AppStrings
@@ -74,7 +74,7 @@ object RuntimeSetupController {
     @Synchronized
     fun begin(context: Context) {
         val previous = mutableSnapshot.value.logs
-        val logs = (previous + "— Resuming Mobile Harness setup —").takeLast(MAX_LOG_LINES)
+        val logs = (previous + "â€” Resuming Mobile Harness setup â€”").takeLast(MAX_LOG_LINES)
         set(
             context,
             RuntimeSetupSnapshot(
@@ -92,7 +92,7 @@ object RuntimeSetupController {
         val line = event.terminalLine ?: when {
             event.downloadedBytes != null && event.totalBytes != null ->
                 "Downloading: %.1f / %.1f MB".format(event.downloadedBytes / MB, event.totalBytes / MB)
-            event.event == RuntimeInstallEvent.STAGE -> "• ${event.message}"
+            event.event == RuntimeInstallEvent.STAGE -> "â€¢ ${event.message}"
             else -> null
         }
         val sanitizedLine = line?.takeIf(String::isNotBlank)?.let(::sanitize)
@@ -141,7 +141,7 @@ object RuntimeSetupController {
                 indeterminate = false,
                 downloadedBytes = null,
                 totalBytes = null,
-                logs = (current.logs + "✓ Setup completed successfully").takeLast(MAX_LOG_LINES),
+                logs = (current.logs + "âœ“ Setup completed successfully").takeLast(MAX_LOG_LINES),
             ),
         )
     }
@@ -173,7 +173,7 @@ object RuntimeSetupController {
                 errorMessage = friendly,
                 offline = offline,
                 indeterminate = false,
-                logs = (current.logs + "✕ $friendly").takeLast(MAX_LOG_LINES),
+                logs = (current.logs + "âœ• $friendly").takeLast(MAX_LOG_LINES),
             ),
         )
     }
@@ -187,7 +187,7 @@ object RuntimeSetupController {
                 status = RuntimeSetupStatus.CANCELLED,
                 message = AppStrings.get(context, R.string.rt_setup_paused),
                 indeterminate = false,
-                logs = (current.logs + "• Setup paused safely").takeLast(MAX_LOG_LINES),
+                logs = (current.logs + "â€¢ Setup paused safely").takeLast(MAX_LOG_LINES),
             ),
         )
     }

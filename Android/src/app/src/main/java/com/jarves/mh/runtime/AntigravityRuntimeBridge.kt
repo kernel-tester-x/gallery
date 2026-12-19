@@ -1,8 +1,8 @@
-package com.jarves.mh.runtime
+﻿package com.jarves.mh.runtime
 
 import android.content.Context
 import androidx.core.content.ContextCompat
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.ui.AppStrings
 import com.jarves.mh.model.ChatMessage
 import com.jarves.mh.model.ChangeItem
@@ -137,20 +137,20 @@ private fun antigravityToolDetail(step: JSONObject, rawName: String): String {
 }
 
 private fun redactToolDetail(value: String): String = value
-    .replace(Regex("(?i)(api[_-]?key|token|secret|password)(\\s*[=:]\\s*)([^\\s'\"]+)"), "$1$2••••")
-    .replace(Regex("(?i)(authorization:\\s*bearer\\s+)[^\\s'\"]+"), "$1••••")
+    .replace(Regex("(?i)(api[_-]?key|token|secret|password)(\\s*[=:]\\s*)([^\\s'\"]+)"), "$1$2â€¢â€¢â€¢â€¢")
+    .replace(Regex("(?i)(authorization:\\s*bearer\\s+)[^\\s'\"]+"), "$1â€¢â€¢â€¢â€¢")
     .replace(Regex("\\s+"), " ")
     .trim()
     .take(500)
 
 private fun antigravityToolOutput(value: String): String {
     val redacted = value
-        .replace(Regex("(?i)(api[_-]?key|token|secret|password)(\\s*[=:]\\s*)([^\\s'\"]+)"), "$1$2••••")
-        .replace(Regex("(?i)(authorization:\\s*bearer\\s+)[^\\s'\"]+"), "$1••••")
+        .replace(Regex("(?i)(api[_-]?key|token|secret|password)(\\s*[=:]\\s*)([^\\s'\"]+)"), "$1$2â€¢â€¢â€¢â€¢")
+        .replace(Regex("(?i)(authorization:\\s*bearer\\s+)[^\\s'\"]+"), "$1â€¢â€¢â€¢â€¢")
         .replace("\r\n", "\n")
         .replace('\r', '\n')
         .trim()
-    return if (redacted.length <= 6_000) redacted else "…\n" + redacted.takeLast(6_000)
+    return if (redacted.length <= 6_000) redacted else "â€¦\n" + redacted.takeLast(6_000)
 }
 
 /** Official Antigravity CLI bridge. OAuth and credentials remain owned by agy. */
@@ -200,7 +200,7 @@ class AntigravityRuntimeBridge(
     /**
      * Lightweight connectivity probe: sends a tiny hello to agy and returns its
      * reply text. No foreground service, no checkpoints, no saved conversation.
-     * The timeout is intentionally internal — callers only see success/failure.
+     * The timeout is intentionally internal â€” callers only see success/failure.
      */
     suspend fun hello(timeoutMillis: Long = HELLO_TIMEOUT_MILLIS): String = withContext(Dispatchers.IO) {
         if (!installer.isAgentInstalled(com.jarves.mh.model.AgentKind.ANTIGRAVITY)) {
@@ -329,7 +329,7 @@ class AntigravityRuntimeBridge(
         finished.remove(sessionId)
         eventBus.emit(RuntimeEvent.SessionStarted(sessionId))
         if (!installer.isAgentInstalled(com.jarves.mh.model.AgentKind.ANTIGRAVITY)) {
-            emitFailure(sessionId, "Antigravity CLI is not installed. Open Settings → Coding agent to install it.")
+            emitFailure(sessionId, "Antigravity CLI is not installed. Open Settings â†’ Coding agent to install it.")
             return@withContext sessionId
         }
 
@@ -597,7 +597,7 @@ class AntigravityRuntimeBridge(
                 android.content.Intent(context, RuntimeExecutionService::class.java)
                     .setAction(RuntimeExecutionService.ACTION_PROGRESS)
                     .putExtra(RuntimeExecutionService.EXTRA_PROJECT_NAME, activeProjectSlug)
-                    .putExtra(RuntimeExecutionService.EXTRA_DETAIL, "$detail · $minutes:${seconds.toString().padStart(2, '0')}"),
+                    .putExtra(RuntimeExecutionService.EXTRA_DETAIL, "$detail Â· $minutes:${seconds.toString().padStart(2, '0')}"),
             )
         }
     }
@@ -654,7 +654,7 @@ internal fun antigravityFriendlyError(raw: String, diagnostic: String = ""): Str
             value.contains("authentication failed", true) ||
             value.contains("not signed in", true) ||
             value.contains("not logged in", true) ->
-            "Antigravity needs Google sign-in. Open Settings → Coding agent."
+            "Antigravity needs Google sign-in. Open Settings â†’ Coding agent."
         isStaleAntigravityConversation(value) ->
             "The previous Antigravity conversation is no longer available. Send your message again to start a new one."
         value.contains("out of credits", true) || value.contains("quota", true) ->
@@ -742,5 +742,5 @@ internal fun antigravityWorkspacePrompt(projectSlug: String, prompt: String): St
 
 internal fun antigravityGradleProgress(command: String, elapsedMillis: Long): String {
     val elapsedSeconds = (elapsedMillis.coerceAtLeast(0L) / 1_000L)
-    return "Gradle is running · ${elapsedSeconds}s\n$command\nFull output will appear when the command completes."
+    return "Gradle is running Â· ${elapsedSeconds}s\n$command\nFull output will appear when the command completes."
 }

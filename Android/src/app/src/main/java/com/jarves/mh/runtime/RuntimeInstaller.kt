@@ -1,10 +1,10 @@
-package com.jarves.mh.runtime
+﻿package com.jarves.mh.runtime
 
 import android.content.Context
 import android.net.ConnectivityManager
 import android.system.Os
-import com.jarves.mh.BuildConfig
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.BuildConfig
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.ui.AppStrings
 import com.jarves.mh.ui.localizedLabel
 import com.jarves.mh.ui.localizedTitle

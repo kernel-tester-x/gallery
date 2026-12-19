@@ -1,7 +1,7 @@
-package com.jarves.mh.runtime
+﻿package com.jarves.mh.runtime
 
 import android.content.Context
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.ui.AppStrings
 import java.io.File
 import java.io.RandomAccessFile

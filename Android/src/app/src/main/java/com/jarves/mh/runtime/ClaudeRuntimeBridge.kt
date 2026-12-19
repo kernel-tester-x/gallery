@@ -1,9 +1,9 @@
-package com.jarves.mh.runtime
+﻿package com.jarves.mh.runtime
 
 import android.content.Context
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.ui.AppStrings
 import com.jarves.mh.model.ChatMessage
 import com.jarves.mh.model.ChangeItem
@@ -114,7 +114,7 @@ class ClaudeRuntimeBridge(
         val secret = secretFor(provider).orEmpty().ifBlank { localServerPlaceholderKey(provider) }
         if (secret.isBlank()) {
             val message = if (provider.kind == ProviderKind.CLAUDE) {
-                "No Claude subscription token is saved. Add one from Agent → AI provider."
+                "No Claude subscription token is saved. Add one from Agent â†’ AI provider."
             } else {
                 "No API key is saved for ${provider.kind.title}."
             }
@@ -670,8 +670,8 @@ class ClaudeRuntimeBridge(
 
     private fun sanitizeForDisplay(value: String): String {
         return value
-            .replace(Regex("sk-[A-Za-z0-9_-]{8,}"), "sk-••••")
-            .replace(Regex("(?i)(authorization|api[_-]?key)\\s*[:=]\\s*[^\\s,}]+"), "${'$'}1: ••••")
+            .replace(Regex("sk-[A-Za-z0-9_-]{8,}"), "sk-â€¢â€¢â€¢â€¢")
+            .replace(Regex("(?i)(authorization|api[_-]?key)\\s*[:=]\\s*[^\\s,}]+"), "${'$'}1: â€¢â€¢â€¢â€¢")
             .replace(Regex("\\s+"), " ")
             .trim()
             .take(600)
@@ -918,7 +918,7 @@ class ClaudeRuntimeBridge(
             } else {
                 val start = index
                 while (index < lines.size && !visible[index]) index++
-                result += DiffLine(DiffLineType.INFO, "… ${index - start} unchanged lines …")
+                result += DiffLine(DiffLineType.INFO, "â€¦ ${index - start} unchanged lines â€¦")
             }
         }
         return result
@@ -1036,7 +1036,7 @@ class ClaudeRuntimeBridge(
         lastForegroundProgressAt = now
         val detail = detailRaw.replace(Regex("\\s+"), " ").trim().take(110)
         val elapsedMs = taskStartedAtElapsedRealtime.takeIf { it > 0 }?.let { now - it } ?: 0L
-        val text = if (elapsedMs > 0L) "$detail · ${formatElapsedShort(elapsedMs)}" else detail
+        val text = if (elapsedMs > 0L) "$detail Â· ${formatElapsedShort(elapsedMs)}" else detail
         runCatching {
             context.startService(
                 android.content.Intent(context, RuntimeExecutionService::class.java)

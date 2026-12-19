@@ -1,10 +1,10 @@
-package com.jarves.mh.ui
+﻿package com.jarves.mh.ui
 
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.model.AgentKind
 import com.jarves.mh.model.DevStack
 import com.jarves.mh.model.Project

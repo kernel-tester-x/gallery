@@ -1,4 +1,4 @@
-package com.jarves.mh.runtime
+﻿package com.jarves.mh.runtime
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,8 +8,8 @@ import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import com.jarves.mh.MainActivity
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.MainActivity
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.ui.AppStrings
 
 internal object RuntimeTaskController {

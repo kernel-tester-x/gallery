@@ -1,7 +1,7 @@
-package com.jarves.mh.network
+﻿package com.jarves.mh.network
 
 import android.content.Context
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.ui.AppStrings
 import java.net.HttpURLConnection
 import java.net.URLEncoder

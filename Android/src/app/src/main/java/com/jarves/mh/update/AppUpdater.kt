@@ -1,11 +1,11 @@
-package com.jarves.mh.update
+﻿package com.jarves.mh.update
 
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
-import com.jarves.mh.BuildConfig
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.BuildConfig
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.ui.AppStrings
 import java.io.File
 import java.net.HttpURLConnection
@@ -27,7 +27,7 @@ class AppUpdater(
     /**
      * Optional manifest URL override. When non-empty, used in place of
      * [BuildConfig.APP_UPDATE_MANIFEST_URL]. Debug builds populate this
-     * from Settings → Update channel so the update flow can be exercised
+     * from Settings â†’ Update channel so the update flow can be exercised
      * end-to-end against a Cloudflare Tunnel or ngrok HTTPS URL without
      * publishing a release to GitHub.
      */

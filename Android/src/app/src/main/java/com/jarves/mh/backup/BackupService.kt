@@ -1,4 +1,4 @@
-package com.jarves.mh.backup
+﻿package com.jarves.mh.backup
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,9 +15,9 @@ import android.os.SystemClock
 import android.provider.DocumentsContract
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.jarves.mh.BuildConfig
-import com.jarves.mh.MainActivity
-import com.jarves.mh.R
+import com.google.ai.edge.gallery.BuildConfig
+import com.google.ai.edge.gallery.MainActivity
+import com.google.ai.edge.gallery.R
 import com.jarves.mh.data.ApiKeyVault
 import com.jarves.mh.data.AppPreferences
 import com.jarves.mh.ui.AppStrings
@@ -48,7 +48,7 @@ data class BackupJobState(
     val summary: BackupSummary? = null,
     val error: String? = null,
 ) {
-    /** 0–100, or null while the total is not known yet (scanning, opening the file). */
+    /** 0â€“100, or null while the total is not known yet (scanning, opening the file). */
     val percent: Int?
         get() = when {
             status == BackupJobStatus.COMPLETE -> 100
