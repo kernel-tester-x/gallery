@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ToolsTerminalScreen(navigateUp: () -> Unit) {
+fun ToolsTerminalScreen(onBack: () -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val scrollState = rememberScrollState()
@@ -80,7 +80,7 @@ fun ToolsTerminalScreen(navigateUp: () -> Unit) {
       TopAppBar(
         title = { Text("Terminal") },
         navigationIcon = {
-          IconButton(onClick = navigateUp) {
+          IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
           }
         },
