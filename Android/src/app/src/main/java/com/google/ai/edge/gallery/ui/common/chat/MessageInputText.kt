@@ -75,6 +75,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.rounded.AudioFile
@@ -1030,6 +1031,30 @@ fun MessageInputText(
                           },
                         )
                       }
+                      // Pick any file (sandbox / code / assets).
+                      DropdownMenuItem(
+                        text = {
+                          Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                          ) {
+                            Icon(Icons.Rounded.AttachFile, contentDescription = null)
+                            Text("Pick any file")
+                          }
+                        },
+                        onClick = {
+                          showAddContentMenu = false
+                          val intent =
+                            Intent(Intent.ACTION_GET_CONTENT).apply {
+                              addCategory(Intent.CATEGORY_OPENABLE)
+                              type = "*/*"
+                              putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                                .addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                          pickTextFile.launch(intent)
+                        },
+                      )
                       // Prompt history.
                       DropdownMenuItem(
                         text = {
