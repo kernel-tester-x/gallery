@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Settings
@@ -141,8 +142,8 @@ fun GalleryTopAppBar(
         AppBarActionType.IMPORT_FROM_URL -> {
           IconButton(onClick = rightAction.actionFn) {
             Icon(
-              imageVector = Icons.Rounded.Link,
-              contentDescription = stringResource(R.string.cd_hf_import_from_url_button),
+              imageVector = Icons.Rounded.Add,
+              contentDescription = "Import model",
               tint = MaterialTheme.colorScheme.onSurface,
             )
           }

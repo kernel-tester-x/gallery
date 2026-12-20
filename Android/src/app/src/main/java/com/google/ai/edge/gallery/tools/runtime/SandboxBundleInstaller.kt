@@ -95,7 +95,7 @@ internal object SandboxBundleInstaller {
         downloadAndExtract(bundle, downloads, rootfs, onProgress)
       } else if (id == "cpp" || id == "php") {
         onProgress(InstallStatus("Installing $id packages...", 0.5f))
-        val pkgs = if (id == "cpp") "gcc g++ make cmake gdb" else "php-cli composer"
+        val pkgs = if (id == "cpp") "gcc g++ make cmake gdb" else "php-cli php-xml php-curl php-mbstring php-zip composer"
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
         val proot = File(nativeDir, "libproot.so")
         val (exit, out) = SandboxRuntime.runCommand(
@@ -110,7 +110,7 @@ internal object SandboxBundleInstaller {
             "-b", "/sys",
             "-w", "/root",
             "/usr/bin/env",
-            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/root", "LANG=C.UTF-8", "TERM=xterm-256color", "GLIBC_TUNABLES=glibc.pthread.rseq=0",
             "DEBIAN_FRONTEND=noninteractive",
             "/bin/sh", "-c",
             "apt-get update && apt-get install -y $pkgs",
@@ -179,6 +179,16 @@ internal object SandboxBundleInstaller {
 
     onProgress(InstallStatus("Extracting ${bundle.label}...", 0.75f))
     extractTarZst(archive, rootfs)
+    if (!File(rootfs, "usr/bin/env").exists()) {
+      val nested = rootfs.listFiles()?.firstOrNull { it.isDirectory && File(it, "usr/bin/env").exists() }
+      if (nested != null) {
+        nested.listFiles()?.forEach { child ->
+          val target = File(rootfs, child.name)
+          if (!target.exists()) child.renameTo(target)
+        }
+        nested.deleteRecursively()
+      }
+    }
     ensureRootfsLinks(rootfs)
     File(rootfs, ".gallery-rootfs-v2").writeText("2")
     archive.delete()

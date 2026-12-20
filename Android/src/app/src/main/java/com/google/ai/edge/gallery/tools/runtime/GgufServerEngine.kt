@@ -111,13 +111,16 @@ object GgufServerEngine {
   }
 
   fun chatComplete(userPrompt: String, config: GgufGenerationConfig): Result<String> {
-    return try {
-      val messages = JSONArray()
-      if (config.systemPrompt.isNotBlank()) {
-        messages.put(JSONObject().put("role", "system").put("content", config.systemPrompt))
-      }
-      messages.put(JSONObject().put("role", "user").put("content", userPrompt))
+    val messages = JSONArray()
+    if (config.systemPrompt.isNotBlank()) {
+      messages.put(JSONObject().put("role", "system").put("content", config.systemPrompt))
+    }
+    messages.put(JSONObject().put("role", "user").put("content", userPrompt))
+    return chatCompleteMessages(messages, config)
+  }
 
+  fun chatCompleteMessages(messages: JSONArray, config: GgufGenerationConfig): Result<String> {
+    return try {
       val payload = JSONObject()
         .put("messages", messages)
         .put("max_tokens", config.maxTokens)
@@ -134,8 +137,13 @@ object GgufServerEngine {
         doOutput = true
       }
       conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-      val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+      val code = conn.responseCode
+      val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+      val body = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
       conn.disconnect()
+      if (code !in 200..299) {
+        return Result.failure(IllegalStateException("llama-server HTTP $code: ${body.take(300)}"))
+      }
       val json = JSONObject(body)
       val reply = json.getJSONArray("choices")
         .getJSONObject(0)

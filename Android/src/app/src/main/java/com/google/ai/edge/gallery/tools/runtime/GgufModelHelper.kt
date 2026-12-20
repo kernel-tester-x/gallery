@@ -83,6 +83,13 @@ object GgufModelHelper : LlmModelHelper {
       files.firstOrNull { it.isFile && it.name.lowercase() == wanted }?.let { return it }
       files.firstOrNull { it.isFile && it.name.lowercase().replace(Regex("[^a-z0-9]"), "") == loose }?.let { return it }
     }
+    val roots = listOfNotNull(context.getExternalFilesDir(null), context.filesDir).distinct()
+    for (root in roots) {
+      root.walkTopDown().maxDepth(4).firstOrNull { f ->
+        f.isFile && f.name.endsWith(".gguf", ignoreCase = true) &&
+          (f.name.lowercase() == wanted || f.name.lowercase().replace(Regex("[^a-z0-9]"), "") == loose)
+      }?.let { return it }
+    }
     return null
   }
 

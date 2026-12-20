@@ -7,7 +7,7 @@ on:
 
 jobs:
   build_debug:
-    name: Build Debug APK (gallery-tools)
+    name: Build Release APK (gallery-tools)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -69,11 +69,11 @@ jobs:
           READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           "$READELF" -lW app/src/main/jniLibs/arm64-v8a/libllama_server.so | grep -E "LOAD|Align" | head -n 10
 
-      - name: Build Debug APK
+      - name: Build Release APK
         run: |
-          chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
-          unzip -l app/build/outputs/apk/debug/*.apk | grep "libllama_server.so"
+          chmod +x gradlew && ./gradlew assembleRelease --no-daemon --stacktrace
+          unzip -l app/build/outputs/apk/release/*.apk | grep "libllama_server.so"
       - uses: actions/upload-artifact@v4
         with:
           name: gallery-debug-apk
-          path: Android/src/app/build/outputs/apk/debug/*.apk
+          path: Android/src/app/build/outputs/apk/release/*.apk

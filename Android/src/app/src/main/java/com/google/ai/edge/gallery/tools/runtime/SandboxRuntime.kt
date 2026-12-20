@@ -92,7 +92,14 @@ internal object SandboxRuntime {
       val rootfs = SandboxBundleInstaller.rootfsDir(context)
       SandboxBundleInstaller.ensureRootfsLinks(rootfs)
       val workspace = File(context.filesDir, "sandbox_workspace").apply { mkdirs() }
-      if (proot.exists() && rootfs.exists()) {
+      if (proot.exists() && rootfs.exists() && !command.trimStart().startsWith("!host ")) {
+        val envBin = File(rootfs, "usr/bin/env")
+        val shBin = File(rootfs, "usr/bin/sh").takeIf { it.exists() } ?: File(rootfs, "bin/sh")
+        if (!envBin.exists() || !shBin.exists()) {
+          val listing = rootfs.listFiles()?.joinToString(", ") { it.name + if (it.isDirectory) "/" else "" } ?: "(empty)"
+          return 127 to "Ubuntu rootfs is incomplete (missing usr/bin/env or sh).\nrootfs contents: $listing\nTap Add on Web in Tools again to re-extract."
+        }
+        val tmp = prootTmp(context)
         return runCommand(
           context = context,
           argv = arrayOf(
@@ -116,7 +123,8 @@ internal object SandboxRuntime {
           ),
           extraEnv = arrayOf(
             "PROOT_LOADER=${File(nativeDir, "libprootloader.so").absolutePath}",
-            "PROOT_TMP_DIR=${prootTmp(context)}",
+            "PROOT_TMP_DIR=$tmp",
+            "TMPDIR=$tmp",
             "PROOT_NO_SECCOMP=1",
             "LD_LIBRARY_PATH=${nativeDir.absolutePath}",
           ),
@@ -125,7 +133,7 @@ internal object SandboxRuntime {
     }
     val (code, out) = runCommand(
       context = context,
-      argv = arrayOf("/system/bin/sh", "-c", command),
+      argv = arrayOf("/system/bin/sh", "-c", command.trimStart().removePrefix("!host ")),
     )
     if (code == 127) {
       return Pair(code, out + "\n[Ubuntu is not installed yet. Open Tools, tap Add on Web, wait for Installed, then try again.]")

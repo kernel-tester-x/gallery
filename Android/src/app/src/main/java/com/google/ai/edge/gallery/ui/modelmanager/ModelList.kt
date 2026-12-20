@@ -15,6 +15,17 @@
  */
 
 package com.google.ai.edge.gallery.ui.modelmanager
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.LaunchedEffect
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
@@ -148,10 +159,62 @@ fun ModelList(
   val modelListProgress = headerAnimation.modelListProgress
   val modelItemExpandedStates = remember { mutableStateMapOf<String, Boolean>() }
 
+  val context = LocalContext.current
+  val downloadedModels by remember(task) {
+    derivedStateOf {
+      val trigger = task.updateTrigger.value
+      if (trigger >= 0) {
+        task.models.toList().filter { modelManagerViewModel.isModelDownloaded(it) }.distinctBy { it.name }
+      } else {
+        emptyList()
+      }
+    }
+  }
   var modelSearchQuery by remember { mutableStateOf("") }
   val filteredModels = remember(models, modelSearchQuery) {
     val q = modelSearchQuery.trim()
     if (q.isEmpty()) models else models.filter { it.name.contains(q, ignoreCase = true) }
+  }
+  var hfGgufResults by remember { mutableStateOf<List<Pair<String, Long>>>(emptyList()) }
+  var hfSearching by remember { mutableStateOf(false) }
+  var hfError by remember { mutableStateOf<String?>(null) }
+  LaunchedEffect(modelSearchQuery) {
+    val q = modelSearchQuery.trim()
+    if (q.length < 2) {
+      hfGgufResults = emptyList()
+      hfSearching = false
+      hfError = null
+      return@LaunchedEffect
+    }
+    hfSearching = true
+    hfError = null
+    delay(350L)
+    val fetched = withContext(Dispatchers.IO) {
+      runCatching {
+        val enc = URLEncoder.encode(q, "UTF-8")
+        val conn = (URL("https://huggingface.co/api/models?search=$enc&filter=gguf&sort=downloads&limit=8").openConnection() as HttpURLConnection).apply {
+          connectTimeout = 5000
+          readTimeout = 8000
+          requestMethod = "GET"
+        }
+        val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        conn.disconnect()
+        val arr = JSONArray(body)
+        buildList {
+          for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val id = obj.optString("id")
+            if (id.isNotBlank()) add(id to obj.optLong("downloads", 0L))
+          }
+        }
+      }
+    }
+    hfSearching = false
+    fetched.onSuccess { hfGgufResults = it }
+      .onFailure {
+        hfGgufResults = emptyList()
+        hfError = "Could not reach Hugging Face"
+      }
   }
 
   Box(
@@ -171,6 +234,39 @@ fun ModelList(
           modelCount = models.size + importedModels.size,
           animation = headerAnimation,
         )
+      }
+
+      // Downloaded models section inside AI Chat model list.
+      if (downloadedModels.isNotEmpty()) {
+        item(key = "downloadedModelsTitle") {
+          Text(
+            "Downloaded",
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelLarge,
+            modifier =
+              Modifier.padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = 4.dp)
+                .graphicsLayer {
+                  alpha = modelListProgress
+                  translationY = (CONTENT_ANIMATION_OFFSET * (1 - modelListProgress)).toPx()
+                },
+          )
+        }
+        items(items = downloadedModels, key = { "dl_${it.name}" }) { model ->
+          ModelItem(
+            model = model,
+            task = task,
+            modelManagerViewModel = modelManagerViewModel,
+            onModelClicked = onModelClicked,
+            onBenchmarkClicked = onBenchmarkClicked,
+            isBenchmarkSupported = model.supportModelBenchmark,
+            modifier =
+              Modifier.graphicsLayer {
+                alpha = modelListProgress
+                translationY = (CONTENT_ANIMATION_OFFSET * (1 - modelListProgress)).toPx()
+              },
+          )
+        }
       }
 
       // Title for recommended models.
@@ -234,6 +330,54 @@ fun ModelList(
                 translationY = (CONTENT_ANIMATION_OFFSET * (1 - modelListProgress)).toPx()
               },
           )
+        }
+      }
+
+      // Live Hugging Face GGUF search results.
+      if (modelSearchQuery.trim().length >= 2) {
+        item(key = "hfGgufHeader") {
+          Text(
+            if (hfSearching) "Searching Hugging Face GGUF..." else "Hugging Face GGUF",
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 4.dp),
+          )
+        }
+        if (hfError != null) {
+          item(key = "hfGgufError") {
+            Text(
+              hfError.orEmpty(),
+              color = MaterialTheme.colorScheme.error,
+              style = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+          }
+        }
+        items(items = hfGgufResults, key = { "hf_${it.first}" }) { (repoId, downloads) ->
+          Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+              .fillMaxWidth()
+              .clickable {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://huggingface.co/$repoId"))
+                runCatching { context.startActivity(intent) }
+              },
+          ) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+              Text(
+                repoId,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                "GGUF - $downloads downloads - Tap to open",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
         }
       }
 
