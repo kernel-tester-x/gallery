@@ -396,15 +396,41 @@ fun SettingsDialog(
               stringResource(R.string.third_party_libraries),
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
-            OutlinedButton(
-              onClick = {
-                // Create an Intent to launch a license viewer that displays a list of
-                // third-party library names. Clicking a name will show its license content.
-                val intent = Intent(context, OssLicensesMenuActivity::class.java)
-                context.startActivity(intent)
+            var showRuntimeNotices by remember { mutableStateOf(false) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              OutlinedButton(
+                onClick = {
+                  val intent = Intent(context, OssLicensesMenuActivity::class.java)
+                  context.startActivity(intent)
+                }
+              ) {
+                Text(stringResource(R.string.view_licenses))
               }
-            ) {
-              Text(stringResource(R.string.view_licenses))
+              OutlinedButton(onClick = { showRuntimeNotices = true }) {
+                Text("Runtime notices")
+              }
+            }
+            if (showRuntimeNotices) {
+              androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showRuntimeNotices = false },
+                title = { Text("Runtime notices") },
+                text = {
+                  Text(
+                    "• PRoot — GPL-2.0-or-later (separate executable)\n" +
+                      "• talloc — LGPL-3.0-or-later\n" +
+                      "• libandroid-shmem — Apache-2.0 / BSD-style\n" +
+                      "• llama.cpp (v1.0.0) — MIT License (separate CPU executable)\n" +
+                      "• Commons Compress — Apache-2.0\n" +
+                      "• zstd-jni — BSD 2-Clause\n" +
+                      "• Process launcher patterns — MIT License"
+                  )
+                },
+                confirmButton = {
+                  androidx.compose.material3.TextButton(onClick = { showRuntimeNotices = false }) {
+                    Text("OK")
+                  }
+                },
+              )
             }
           }
 

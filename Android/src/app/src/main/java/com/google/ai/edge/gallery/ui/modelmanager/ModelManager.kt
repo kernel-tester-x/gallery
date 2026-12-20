@@ -1,27 +1,9 @@
-/*
- * Copyright 2025 Google LLC
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 package com.google.ai.edge.gallery.ui.modelmanager
 
-// import androidx.compose.ui.tooling.preview.Preview
-// import com.google.ai.edge.gallery.ui.preview.PreviewModelManagerViewModel
-// import com.google.ai.edge.gallery.ui.preview.TASK_TEST1
-// import com.google.ai.edge.gallery.ui.theme.GalleryTheme
-
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -29,7 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.google.ai.edge.gallery.GalleryTopAppBar
 import com.google.ai.edge.gallery.data.AppBarAction
@@ -49,9 +33,15 @@ fun ModelManager(
   modifier: Modifier = Modifier,
   onBenchmarkClicked: (Model) -> Unit = {},
 ) {
-  // Set title based on the task.
   val title = task.label
-  // Model count.
+  var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+  val importLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) {
+        pendingImportUri = uri
+      }
+    }
+
   val modelCount by remember {
     derivedStateOf {
       val trigger = task.updateTrigger.value
@@ -63,14 +53,12 @@ fun ModelManager(
     }
   }
 
-  // Navigate up when there are no models left.
   LaunchedEffect(modelCount) {
     if (modelCount == 0) {
       navigateUp()
     }
   }
 
-  // Handle system's edge swipe.
   BackHandler { navigateUp() }
 
   Scaffold(
@@ -79,6 +67,11 @@ fun ModelManager(
       GalleryTopAppBar(
         title = title,
         leftAction = AppBarAction(actionType = AppBarActionType.NAVIGATE_UP, actionFn = navigateUp),
+        rightAction =
+          AppBarAction(
+            actionType = AppBarActionType.IMPORT_FROM_URL,
+            actionFn = { importLauncher.launch(arrayOf("*/*")) },
+          ),
       )
     },
   ) { innerPadding ->
@@ -90,6 +83,18 @@ fun ModelManager(
       onModelClicked = onModelClicked,
       onBenchmarkClicked = onBenchmarkClicked,
       modifier = Modifier.fillMaxSize(),
+    )
+  }
+
+  pendingImportUri?.let { uri ->
+    ModelImportDialog(
+      uri = uri,
+      huggingFaceApiClient = viewModel.huggingFaceApiClient,
+      onDismiss = { pendingImportUri = null },
+      onDone = { imported ->
+        pendingImportUri = null
+        viewModel.addImportedLlmModel(imported)
+      },
     )
   }
 }
