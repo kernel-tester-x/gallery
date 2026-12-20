@@ -88,7 +88,7 @@ internal object SandboxRuntime {
     )
   }
 
-  private fun runCommand(
+  internal fun runCommand(
     context: Context,
     argv: Array<String>,
     extraEnv: Array<String> = emptyArray(),
