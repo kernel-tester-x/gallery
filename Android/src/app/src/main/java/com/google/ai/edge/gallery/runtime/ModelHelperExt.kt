@@ -30,5 +30,11 @@ val Model.runtimeHelper: LlmModelHelper
     if (this.isAiCore) {
       return AICoreModelHelper
     }
+    if (
+      this.runtimeType == com.google.ai.edge.gallery.data.RuntimeType.GGUF ||
+      this.name.endsWith(".gguf", ignoreCase = true)
+    ) {
+      return com.google.ai.edge.gallery.tools.runtime.GgufModelHelper
+    }
     return LlmChatModelHelper
   }

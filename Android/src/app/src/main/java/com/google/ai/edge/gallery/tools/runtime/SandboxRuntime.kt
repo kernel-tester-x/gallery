@@ -82,6 +82,36 @@ internal object SandboxRuntime {
   }
 
   fun runShell(context: Context, command: String): Pair<Int, String> {
+    if (SandboxToolState.ubuntuRootfsReady(context)) {
+      val nativeDir = File(context.applicationInfo.nativeLibraryDir)
+      val proot = File(nativeDir, "libproot.so")
+      val rootfs = SandboxBundleInstaller.rootfsDir(context)
+      val workspace = File(context.filesDir, "sandbox_workspace").apply { mkdirs() }
+      if (proot.exists() && rootfs.exists()) {
+        return runCommand(
+          context = context,
+          argv = arrayOf(
+            proot.absolutePath,
+            "-0",
+            "-r", rootfs.absolutePath,
+            "-b", "/dev",
+            "-b", "/proc",
+            "-b", "/sys",
+            "-b", "${workspace.absolutePath}:/workspace",
+            "-w", "/workspace",
+            "/usr/bin/env",
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "/bin/sh", "-c",
+            command,
+          ),
+          extraEnv = arrayOf(
+            "PROOT_LOADER=${File(nativeDir, "libprootloader.so").absolutePath}",
+            "PROOT_TMP_DIR=${context.cacheDir.absolutePath}",
+            "LD_LIBRARY_PATH=${nativeDir.absolutePath}",
+          ),
+        )
+      }
+    }
     return runCommand(
       context = context,
       argv = arrayOf("/system/bin/sh", "-c", command),
