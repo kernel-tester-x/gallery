@@ -2522,6 +2522,14 @@ constructor(
                 Log.d(TAG, "Loading model allowlist from internet. Url: $url")
                 val data = allowlistFetcher(url)
                 modelAllowlist = data?.jsonObj
+                if (modelAllowlist == null) {
+                  runCatching {
+                    val assetJson =
+                      context.assets.open(MODEL_ALLOWLIST_FILENAME).bufferedReader().use { it.readText() }
+                    modelAllowlist = Gson().fromJson(assetJson, ModelAllowlist::class.java)
+                    Log.d(TAG, "Loaded offline fallback allowlist from assets.")
+                  }
+                }
 
                 if (modelAllowlist == null) {
                   Log.w(

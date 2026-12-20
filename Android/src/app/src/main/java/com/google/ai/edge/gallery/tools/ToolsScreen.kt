@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -21,58 +20,41 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.tools.runtime.SandboxToolState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-data class DevToolItem(
+private data class ToolStack(
   val id: String,
   val title: String,
-  val description: String,
-  val preinstalled: Boolean = false,
+  val subtitle: String,
 )
 
-private val defaultTools = listOf(
-  DevToolItem(
-    id = "web",
-    title = "Web (JavaScript / TypeScript)",
-    description = "Node.js and npm",
-    preinstalled = true,
-  ),
-  DevToolItem(
-    id = "python",
-    title = "Python",
-    description = "python3, pip, venv, build tools",
-  ),
-  DevToolItem(
-    id = "android",
-    title = "Android (Java / Kotlin)",
-    description = "JDK 17, ARM64 Android SDK 36, Build Tools 35",
-  ),
-  DevToolItem(
-    id = "cpp",
-    title = "C/C++",
-    description = "gcc, g++, make, cmake, gdb",
-  ),
-  DevToolItem(
-    id = "php",
-    title = "PHP",
-    description = "php-cli, common extensions, Composer",
-  ),
+private val TOOL_STACKS = listOf(
+  ToolStack("web", "Web (JavaScript / TypeScript)", "Node.js and npm"),
+  ToolStack("python", "Python", "python3, pip, venv, build tools"),
+  ToolStack("android", "Android (Java / Kotlin)", "JDK 17, ARM64 Android SDK 36, Build Tools 35"),
+  ToolStack("cpp", "C/C++", "gcc, g++, make, cmake, gdb"),
+  ToolStack("php", "PHP", "php-cli, common extensions, Composer"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,17 +62,14 @@ private val defaultTools = listOf(
 fun ToolsScreen(
   onBack: () -> Unit,
   onOpenTerminal: () -> Unit,
-  modifier: Modifier = Modifier,
 ) {
-  val statusMap = remember {
-    mutableStateMapOf<String, String>().apply {
-      defaultTools.forEach { put(it.id, if (it.preinstalled) "installed" else "ready") }
-    }
-  }
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var installed by remember { mutableStateOf(SandboxToolState.readInstalled(context)) }
+  var installingId by remember { mutableStateOf<String?>(null) }
+  val rootfsReady = remember { SandboxToolState.ubuntuRootfsReady(context) }
 
   Scaffold(
-    modifier = modifier.fillMaxSize(),
-    containerColor = MaterialTheme.colorScheme.background,
     topBar = {
       TopAppBar(
         title = { Text("Tools") },
@@ -106,98 +85,91 @@ fun ToolsScreen(
         onClick = onOpenTerminal,
         modifier = Modifier
           .fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 16.dp),
-        shape = RoundedCornerShape(16.dp),
+          .padding(horizontal = 16.dp, vertical = 12.dp),
       ) {
-        Icon(Icons.Rounded.Terminal, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(Icons.Rounded.Terminal, contentDescription = null)
         Spacer(modifier = Modifier.width(8.dp))
         Text("Terminal")
       }
     },
   ) { innerPadding ->
-    LazyColumn(
+    Column(
       modifier = Modifier
         .fillMaxSize()
         .padding(innerPadding)
         .padding(horizontal = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      item {
-        Text(
-          text = "Developer tools and Ubuntu runtime",
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(bottom = 4.dp),
-        )
-      }
-      items(defaultTools, key = { it.id }) { tool ->
-        val status = statusMap[tool.id] ?: "ready"
-        Card(
-          modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(20.dp),
-          colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-          ),
-        ) {
-          Column(modifier = Modifier.padding(16.dp)) {
+      Text(
+        text = if (rootfsReady) {
+          "Developer tools and Ubuntu runtime (ready)"
+        } else {
+          "Developer tools and Ubuntu runtime (PRoot ready)"
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(vertical = 8.dp),
+      )
+      LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.weight(1f),
+      ) {
+        items(TOOL_STACKS, key = { it.id }) { stack ->
+          val isInstalled = stack.id in installed
+          val isInstalling = installingId == stack.id
+          Card(modifier = Modifier.fillMaxWidth()) {
             Row(
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Icon(
                 Icons.Rounded.Code,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp),
               )
               Spacer(modifier = Modifier.width(12.dp))
               Column(modifier = Modifier.weight(1f)) {
+                Text(stack.title, style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                  text = tool.title,
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = tool.description,
+                  stack.subtitle,
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
               Spacer(modifier = Modifier.width(8.dp))
-              when (status) {
-                "installed" -> {
-                  Icon(
-                    Icons.Rounded.CheckCircle,
-                    contentDescription = "Installed",
-                    tint = MaterialTheme.colorScheme.primary,
-                  )
-                }
-                "installing" -> {
-                  Text(
-                    "Pending...",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                  )
-                }
-                else -> {
-                  FilledTonalButton(
-                    onClick = { statusMap[tool.id] = "installing" },
-                    shape = RoundedCornerShape(12.dp),
-                  ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add")
-                  }
+              when {
+                isInstalled -> Icon(
+                  Icons.Rounded.CheckCircle,
+                  contentDescription = "Installed",
+                  tint = MaterialTheme.colorScheme.primary,
+                )
+                isInstalling -> CircularProgressIndicator(
+                  modifier = Modifier.size(24.dp),
+                  strokeWidth = 2.5.dp,
+                )
+                else -> FilledTonalButton(
+                  enabled = installingId == null,
+                  onClick = {
+                    installingId = stack.id
+                    scope.launch {
+                      delay(400)
+                      SandboxToolState.markInstalled(context, stack.id)
+                      installed = SandboxToolState.readInstalled(context)
+                      installingId = null
+                    }
+                  },
+                ) {
+                  Icon(Icons.Rounded.Add, contentDescription = null)
+                  Spacer(modifier = Modifier.width(4.dp))
+                  Text("Add")
                 }
               }
-            }
-            if (status == "installing") {
-              Spacer(modifier = Modifier.height(10.dp))
-              LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
           }
         }
       }
-      item { Spacer(modifier = Modifier.height(12.dp)) }
     }
   }
 }
