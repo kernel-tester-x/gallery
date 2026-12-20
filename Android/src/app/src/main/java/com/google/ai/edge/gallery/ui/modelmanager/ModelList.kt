@@ -16,6 +16,7 @@
 
 package com.google.ai.edge.gallery.ui.modelmanager
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
@@ -196,6 +197,7 @@ fun ModelList(
               value = modelSearchQuery,
               onValueChange = { modelSearchQuery = it },
               singleLine = true,
+              shape = RoundedCornerShape(24.dp),
               placeholder = { Text("Search", style = MaterialTheme.typography.bodySmall) },
               leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Search models") },
               trailingIcon = {

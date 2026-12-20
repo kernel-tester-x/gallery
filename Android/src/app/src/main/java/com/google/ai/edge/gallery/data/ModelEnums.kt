@@ -71,6 +71,14 @@ enum class RuntimeType(
     supportsDelete = true,
     installsLanguagePacks = false,
   ),
+  @SerializedName("gguf")
+  GGUF(
+    downloadsViaRepository = true,
+    autoDownloadsOnStartup = false,
+    supportsTopLevelDownload = true,
+    supportsDelete = true,
+    installsLanguagePacks = false,
+  ),
   @SerializedName("aicore")
   AICORE(
     downloadsViaRepository = false,

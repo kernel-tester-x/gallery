@@ -8,3 +8,4 @@ This branch builds on **Google AI Edge Gallery** (Apache License 2.0) and adapts
 - **Native process launcher & runtime helper patterns** — Adapted under the MIT License from the upstream donor repository (`Mobile-Harness`, MIT License).
 - **Apache Commons Compress (`org.apache.commons:commons-compress`)** — Apache License 2.0.
 - **zstd-jni (`com.github.luben:zstd-jni`)** — BSD 2-Clause License.
+- **llama.cpp (1.0.0)** — MIT License. Built as a separate CPU-only ARM64 executable (libllama_server.so).
