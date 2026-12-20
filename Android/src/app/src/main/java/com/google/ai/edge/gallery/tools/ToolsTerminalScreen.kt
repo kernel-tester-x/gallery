@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -64,8 +65,10 @@ fun ToolsTerminalScreen(onBack: () -> Unit) {
           r.binaries.forEach { (name, ok) ->
             appendLine("  $name: ${if (ok) "OK (exec)" else "MISSING / NOT EXEC"}")
           }
-          appendLine("proot --version exit: ${r.prootExitCode}")
+          appendLine("\nproot --version exit: ${r.prootExitCode}")
           appendLine(r.prootOutput)
+          appendLine("\nllama-server --version exit: ${r.llamaExitCode}")
+          appendLine(r.llamaOutput)
         }
       }
       logText = report + "\n"
@@ -85,7 +88,16 @@ fun ToolsTerminalScreen(onBack: () -> Unit) {
           }
         },
         actions = {
-          Button(onClick = { runProbe() }, enabled = !running, modifier = Modifier.padding(end = 8.dp)) {
+          if (running) {
+            IconButton(onClick = { SandboxRuntime.interruptActive() }) {
+              Icon(Icons.Rounded.Stop, contentDescription = "Ctrl+C")
+            }
+          }
+          Button(
+            onClick = { runProbe() },
+            enabled = !running,
+            modifier = Modifier.padding(end = 8.dp),
+          ) {
             Text("Re-check")
           }
         },

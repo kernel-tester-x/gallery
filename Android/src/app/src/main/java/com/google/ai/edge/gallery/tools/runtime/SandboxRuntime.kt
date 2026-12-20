@@ -12,6 +12,8 @@ internal data class SandboxProbeResult(
   val binaries: Map<String, Boolean>,
   val prootExitCode: Int?,
   val prootOutput: String,
+  val llamaExitCode: Int?,
+  val llamaOutput: String,
 )
 
 internal object SandboxRuntime {
@@ -21,14 +23,26 @@ internal object SandboxRuntime {
     "libprootloader.so",
     "libtalloc.so",
     "libandroid-shmem.so",
+    "libllama_server.so",
   )
+
+  @Volatile private var activeShellPid: Int = -1
+
+  fun interruptActive() {
+    val pid = activeShellPid
+    if (pid > 0) {
+      runCatching { NativeSpawn.kill(pid, 2) }
+    }
+  }
 
   fun probe(context: Context): SandboxProbeResult {
     val arm64 = supportsArm64Runtime(Build.SUPPORTED_ABIS, System.getProperty("os.arch"))
     val nativeDir = File(context.applicationInfo.nativeLibraryDir)
-    val binaries = REQUIRED_LIBS.associateWith { File(nativeDir, it).let { f -> f.exists() && f.canExecute() } }
+    val binaries = REQUIRED_LIBS.associateWith {
+      File(nativeDir, it).let { f -> f.exists() && f.canExecute() }
+    }
     val prootFile = File(nativeDir, "libproot.so")
-    val (exitCode, output) =
+    val (prootExit, prootOut) =
       if (arm64 && prootFile.exists()) {
         runCommand(
           context = context,
@@ -42,13 +56,28 @@ internal object SandboxRuntime {
       } else {
         null to "Skipped: arm64=$arm64, libproot.so exists=${prootFile.exists()}"
       }
+
+    val llamaFile = File(nativeDir, "libllama_server.so")
+    val (llamaExit, llamaOut) =
+      if (arm64 && llamaFile.exists()) {
+        runCommand(
+          context = context,
+          argv = arrayOf(llamaFile.absolutePath, "--version"),
+          extraEnv = arrayOf("LD_LIBRARY_PATH=${nativeDir.absolutePath}"),
+        )
+      } else {
+        null to "Skipped: arm64=$arm64, libllama_server.so exists=${llamaFile.exists()}"
+      }
+
     return SandboxProbeResult(
       arm64Supported = arm64,
       targetSdk = context.applicationInfo.targetSdkVersion,
       nativeDir = nativeDir.absolutePath,
       binaries = binaries,
-      prootExitCode = exitCode,
-      prootOutput = output,
+      prootExitCode = prootExit,
+      prootOutput = prootOut,
+      llamaExitCode = llamaExit,
+      llamaOutput = llamaOut,
     )
   }
 
@@ -84,6 +113,7 @@ internal object SandboxRuntime {
         return -1 to "NativeSpawn.spawn failed: ${spawned.joinToString()}"
       }
       val pid = spawned[0]
+      activeShellPid = pid
       runCatching { ParcelFileDescriptor.adoptFd(spawned[1]).close() }
       if (spawned[2] >= 0) {
         runCatching { ParcelFileDescriptor.adoptFd(spawned[2]).close() }
@@ -94,6 +124,7 @@ internal object SandboxRuntime {
     } catch (t: Throwable) {
       -1 to "${t.javaClass.simpleName}: ${t.message}"
     } finally {
+      activeShellPid = -1
       outFile.delete()
     }
   }
