@@ -64,13 +64,15 @@ jobs:
             -DLLAMA_USE_PREBUILT_UI=OFF \
             -DBUILD_SHARED_LIBS=OFF
           cmake --build /tmp/llama-build --target llama-server -j4
-          mkdir -p Android/src/app/src/main/jniLibs/arm64-v8a
-          cp /tmp/llama-build/bin/llama-server Android/src/app/src/main/jniLibs/arm64-v8a/libllama_server.so
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp /tmp/llama-build/bin/llama-server app/src/main/jniLibs/arm64-v8a/libllama_server.so
           READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          "$READELF" -lW Android/src/app/src/main/jniLibs/arm64-v8a/libllama_server.so | grep -E "LOAD|Align" | head -n 10
+          "$READELF" -lW app/src/main/jniLibs/arm64-v8a/libllama_server.so | grep -E "LOAD|Align" | head -n 10
 
       - name: Build Debug APK
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+          unzip -l app/build/outputs/apk/debug/*.apk | grep "libllama_server.so"
       - uses: actions/upload-artifact@v4
         with:
           name: gallery-debug-apk
