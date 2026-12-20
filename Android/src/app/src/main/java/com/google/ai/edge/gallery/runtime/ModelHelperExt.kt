@@ -31,7 +31,7 @@ val Model.runtimeHelper: LlmModelHelper
       return AICoreModelHelper
     }
     if (
-      this.runtimeType == com.google.ai.edge.gallery.data.RuntimeType.GGUF ||
+      this.backendSpec.runtimeType.name == "GGUF" ||
       this.name.endsWith(".gguf", ignoreCase = true)
     ) {
       return com.google.ai.edge.gallery.tools.runtime.GgufModelHelper

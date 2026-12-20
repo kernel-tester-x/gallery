@@ -14,7 +14,6 @@ import com.google.ai.edge.gallery.runtime.ResultListener
 import com.google.ai.edge.gallery.tools.agent.SandboxToolCall
 import com.google.ai.edge.gallery.tools.agent.SandboxToolLayer
 import java.io.File
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -130,9 +129,9 @@ object GgufModelHelper : LlmModelHelper {
         if (ctx != null && toolCall != null) {
           val toolOut = SandboxToolLayer.execute(ctx, toolCall)
             .getOrElse { "Tool error: ${it.message}" }
-          resultListener("$reply\n\n[Sandbox result]\n$toolOut", true)
+          resultListener("$reply\n\n[Sandbox result]\n$toolOut", true, null)
         } else {
-          resultListener(reply, true)
+          resultListener(reply, true, null)
         }
       }.onFailure { err ->
         onError(err.message ?: "GGUF inference failed")
