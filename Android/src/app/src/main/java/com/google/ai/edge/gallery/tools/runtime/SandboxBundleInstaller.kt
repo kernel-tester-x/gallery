@@ -79,8 +79,28 @@ internal object SandboxBundleInstaller {
         val pkgs = if (id == "cpp") "gcc g++ make cmake gdb" else "php-cli composer"
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
         val proot = File(nativeDir, "libproot.so")
-        val cmd = "${proot.absolutePath} -0 -r ${rootfs.absolutePath} -b /dev -b /proc -b /sys -w /root /usr/bin/env PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin apt-get update && apt-get install -y $pkgs"
-        val (exit, out) = SandboxRuntime.runShell(context, cmd)
+        val (exit, out) = SandboxRuntime.runCommand(
+          context = context,
+          argv = arrayOf(
+            proot.absolutePath,
+            "-0",
+            "-r", rootfs.absolutePath,
+            "-b", "/dev",
+            "-b", "/proc",
+            "-b", "/sys",
+            "-w", "/root",
+            "/usr/bin/env",
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "DEBIAN_FRONTEND=noninteractive",
+            "/bin/sh", "-c",
+            "apt-get update && apt-get install -y $pkgs",
+          ),
+          extraEnv = arrayOf(
+            "PROOT_LOADER=${File(nativeDir, "libprootloader.so").absolutePath}",
+            "PROOT_TMP_DIR=${context.cacheDir.absolutePath}",
+            "LD_LIBRARY_PATH=${nativeDir.absolutePath}",
+          ),
+        )
         check(exit == 0) { "apt-get failed ($exit): $out" }
       }
 
