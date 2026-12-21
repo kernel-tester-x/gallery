@@ -35,6 +35,9 @@ fun ModelManager(
 ) {
   val title = task.label
   var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+  var importing by remember {
+    mutableStateOf<Pair<Uri, com.google.ai.edge.gallery.proto.ImportedModel>?>(null)
+  }
   val importLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
       if (uri != null) {
@@ -93,7 +96,20 @@ fun ModelManager(
       onDismiss = { pendingImportUri = null },
       onDone = { imported ->
         pendingImportUri = null
-        viewModel.addImportedLlmModel(imported)
+        importing = uri to imported
+      },
+    )
+  }
+
+  // Copy the file into app storage before adding the model to the list.
+  importing?.let { (uri, info) ->
+    ModelImportingDialog(
+      uri = uri,
+      info = info,
+      onDismiss = { importing = null },
+      onDone = {
+        viewModel.addImportedLlmModel(it)
+        importing = null
       },
     )
   }
