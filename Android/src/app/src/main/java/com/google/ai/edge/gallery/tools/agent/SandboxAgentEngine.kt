@@ -49,6 +49,10 @@ Rules:
     prompt: String,
     history: List<Pair<String, String>> = emptyList(),
     enableThinking: Boolean = false,
+    maxTokens: Int = MAX_OUTPUT_TOKENS,
+    temperature: Double = 0.7,
+    topK: Int = 40,
+    topP: Double = 0.95,
     onDelta: (String) -> Unit,
     onStatus: (String) -> Unit = {},
     isStopped: () -> Boolean = { false },
@@ -80,7 +84,12 @@ Rules:
         streamCompletion(
           messages = messages,
           enableThinking = enableThinking,
+          maxTokens = maxTokens.coerceIn(64, MAX_OUTPUT_TOKENS),
+          temperature = temperature,
+          topK = topK,
+          topP = topP,
           isStopped = isStopped,
+          onThinkingStatus = { onStatus("Thinking...") },
         ) { soFar ->
           val safeEnd = safeVisibleEnd(soFar)
           if (safeEnd > sentLen) {
@@ -309,7 +318,12 @@ Rules:
   private fun streamCompletion(
     messages: JSONArray,
     enableThinking: Boolean,
+    maxTokens: Int,
+    temperature: Double,
+    topK: Int,
+    topP: Double,
     isStopped: () -> Boolean,
+    onThinkingStatus: () -> Unit,
     onSoFar: (String) -> Unit,
   ): String {
     val payload = JSONObject()
@@ -317,7 +331,10 @@ Rules:
       .put("messages", messages)
       .put("stream", true)
       .put("cache_prompt", true)
-      .put("max_tokens", MAX_OUTPUT_TOKENS)
+      .put("max_tokens", maxTokens)
+      .put("temperature", temperature)
+      .put("top_k", topK)
+      .put("top_p", topP)
       .put("chat_template_kwargs", JSONObject().put("enable_thinking", enableThinking))
 
     val conn = (URL(SERVER_CHAT_URL).openConnection() as HttpURLConnection).apply {
@@ -336,6 +353,7 @@ Rules:
         error("HTTP $code: ${errBody.take(300)}")
       }
       val full = StringBuilder()
+      var announcedThinking = false
       conn.inputStream.bufferedReader().useLines { lines ->
         for (line in lines) {
           if (isStopped()) break
@@ -345,6 +363,13 @@ Rules:
           if (data.isEmpty()) continue
           val obj = runCatching { JSONObject(data) }.getOrNull() ?: continue
           val delta = obj.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: continue
+          if (!delta.isNull("reasoning_content") && full.isEmpty()) {
+            val rPiece = delta.optString("reasoning_content", "")
+            if (rPiece.isNotEmpty() && !announcedThinking) {
+              announcedThinking = true
+              onThinkingStatus()
+            }
+          }
           if (!delta.isNull("content")) {
             val piece = delta.optString("content", "")
             if (piece.isNotEmpty()) {
