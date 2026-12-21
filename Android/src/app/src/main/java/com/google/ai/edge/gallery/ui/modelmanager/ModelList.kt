@@ -227,47 +227,6 @@ fun ModelList(
     val q = modelSearchQuery.trim()
     if (q.isEmpty()) models else models.filter { it.name.contains(q, ignoreCase = true) }
   }
-  var hfGgufResults by remember { mutableStateOf<List<Pair<String, Long>>>(emptyList()) }
-  var hfSearching by remember { mutableStateOf(false) }
-  var hfError by remember { mutableStateOf<String?>(null) }
-  LaunchedEffect(modelSearchQuery) {
-    val q = modelSearchQuery.trim()
-    if (q.length < 2) {
-      hfGgufResults = emptyList()
-      hfSearching = false
-      hfError = null
-      return@LaunchedEffect
-    }
-    hfSearching = true
-    hfError = null
-    delay(350L)
-    val fetched = withContext(Dispatchers.IO) {
-      runCatching {
-        val enc = URLEncoder.encode(q, "UTF-8")
-        val conn = (URL("https://huggingface.co/api/models?search=$enc&filter=gguf&sort=downloads&limit=8").openConnection() as HttpURLConnection).apply {
-          connectTimeout = 5000
-          readTimeout = 8000
-          requestMethod = "GET"
-        }
-        val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        conn.disconnect()
-        val arr = JSONArray(body)
-        buildList {
-          for (i in 0 until arr.length()) {
-            val obj = arr.optJSONObject(i) ?: continue
-            val id = obj.optString("id")
-            if (id.isNotBlank()) add(id to obj.optLong("downloads", 0L))
-          }
-        }
-      }
-    }
-    hfSearching = false
-    fetched.onSuccess { hfGgufResults = it }
-      .onFailure {
-        hfGgufResults = emptyList()
-        hfError = "Could not reach Hugging Face"
-      }
-  }
 
   Box(
     contentAlignment = Alignment.BottomEnd,
