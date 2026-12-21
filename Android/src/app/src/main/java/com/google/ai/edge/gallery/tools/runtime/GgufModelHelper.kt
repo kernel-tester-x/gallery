@@ -17,6 +17,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 object GgufModelHelper : LlmModelHelper {
@@ -40,10 +41,15 @@ object GgufModelHelper : LlmModelHelper {
   ) {
     appContext = context.applicationContext
     systemPrompt = systemInstruction?.toString().orEmpty()
+    if (model.instance != null && GgufServerEngine.isRunning()) {
+      model.markInitialized()
+      onDone("")
+      return
+    }
     val scope = coroutineScope ?: CoroutineScope(Dispatchers.IO)
     scope.launch(Dispatchers.IO) {
       val err = loadModel(context, model, taskId, supportImage, supportAudio)
-      onDone(err.orEmpty())
+      withContext(Dispatchers.Main) { onDone(err.orEmpty()) }
     }
   }
 
@@ -64,6 +70,10 @@ object GgufModelHelper : LlmModelHelper {
       modelFile = modelFile,
       contextSize = ctxSize.coerceIn(512, 32768),
     )
+    if (res.isSuccess) {
+      model.instance = GgufServerEngine
+      model.markInitialized()
+    }
     return res.exceptionOrNull()?.message
   }
 
@@ -133,6 +143,7 @@ object GgufModelHelper : LlmModelHelper {
     activeJob?.cancel()
     activeJob = null
     GgufServerEngine.stop()
+    model.instance = null
     onDone()
   }
 
