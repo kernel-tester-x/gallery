@@ -154,6 +154,16 @@ object GgufModelHelper : LlmModelHelper {
     onDone()
   }
 
+  private fun isCodingTaskPrompt(input: String): Boolean {
+    val lower = input.lowercase()
+    return listOf(
+      "create ", "write file", "edit ", "modify ", "delete file", "list files",
+      "read file", "run ", "execute ", "terminal", "shell", "command",
+      "python", "node ", "npm ", "php ", "gcc", "clang", "script",
+      ".py", ".js", ".ts", ".kt", ".java", ".c", ".cpp", ".php", ".html", ".json", ".zip", "uploads/",
+    ).any { lower.contains(it) }
+  }
+
   private fun buildMessages(userInput: String): JSONArray {
     val msgs = JSONArray()
     val sys = systemPrompt.ifBlank { DEFAULT_SYSTEM_PROMPT }
@@ -187,9 +197,11 @@ object GgufModelHelper : LlmModelHelper {
     responseJsonSchema: String?,
   ) {
     val scope = coroutineScope ?: CoroutineScope(Dispatchers.IO)
-    val enableThinking =
-      extraContext["enable_thinking"] == "true" ||
-        model.getBooleanConfigValue(key = ConfigKeys.ENABLE_THINKING, defaultValue = false)
+    val enableThinking = when (extraContext["enable_thinking"]) {
+      "true" -> true
+      "false" -> false
+      else -> model.getBooleanConfigValue(key = ConfigKeys.ENABLE_THINKING, defaultValue = false)
+    }
     val config = GgufGenerationConfig(
       maxTokens = model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = 768).coerceIn(64, 4096),
       topK = model.getIntConfigValue(key = ConfigKeys.TOPK, defaultValue = 40),
@@ -200,13 +212,18 @@ object GgufModelHelper : LlmModelHelper {
     )
     activeJob = scope.launch(Dispatchers.IO) {
       val ctx = appContext
-      val result = if (ctx != null) {
+      val needsCodingLoop = isCodingTaskPrompt(input)
+      val result = if (ctx != null && needsCodingLoop) {
         val historySnapshot = synchronized(historyLock) { chatHistory.toList() }
         SandboxAgentEngine.runSession(
           context = ctx,
           prompt = input,
           history = historySnapshot,
           enableThinking = enableThinking,
+          maxTokens = config.maxTokens,
+          temperature = config.temperature,
+          topK = config.topK,
+          topP = config.topP,
           onDelta = { delta -> resultListener(delta, false, null) },
           onStatus = { st -> if (st.isNotBlank()) resultListener("\n[$st]\n", false, null) },
           isStopped = { !isActive },
