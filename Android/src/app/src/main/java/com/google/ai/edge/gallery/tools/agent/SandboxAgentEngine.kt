@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.tools.agent
 
 import android.content.Context
+import com.google.ai.edge.gallery.tools.runtime.SandboxRuntime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -155,7 +156,7 @@ Rules:
         .ifBlank { json.optString("pattern", "") }
       onStatus(if (detail.isNotBlank()) "Working: $toolName ($detail)" else "Working: $toolName")
 
-      val result = executeTool(toolName, json, workspace)
+      val result = executeTool(context, toolName, json, workspace)
       messages.put(JSONObject().put("role", "assistant").put("content", reply))
       messages.put(
         JSONObject()
@@ -211,7 +212,7 @@ Rules:
     return target
   }
 
-  private fun executeTool(name: String, json: JSONObject, workspace: File): String = runCatching {
+  private fun executeTool(context: Context, name: String, json: JSONObject, workspace: File): String = runCatching {
     when (name) {
       "list_files" -> {
         val dir = resolvePath(workspace, json.optString("path", "."))
@@ -266,7 +267,7 @@ Rules:
       "run_command" -> {
         val cmd = json.optString("cmd", "")
         if (cmd.isBlank()) return@runCatching "cmd must not be empty"
-        runShellCommand(workspace, cmd)
+        runShellCommand(context, cmd)
       }
       else -> "Unknown tool: $name"
     }
@@ -274,33 +275,9 @@ Rules:
     "Tool error ($name): ${err.message ?: err.javaClass.simpleName}"
   }
 
-  private fun runShellCommand(workspace: File, cmd: String): String {
-    val process = ProcessBuilder("/system/bin/sh", "-c", cmd)
-      .directory(workspace)
-      .redirectErrorStream(true)
-      .start()
-    val out = StringBuilder()
-    val readerThread = Thread {
-      BufferedReader(InputStreamReader(process.inputStream)).use { br ->
-        val buf = CharArray(1024)
-        while (true) {
-          val n = br.read(buf)
-          if (n <= 0) break
-          if (out.length < MAX_TOOL_RESULT_CHARS) {
-            out.append(buf, 0, minOf(n, MAX_TOOL_RESULT_CHARS - out.length))
-          }
-        }
-      }
-    }
-    readerThread.start()
-    val finished = process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-    if (!finished) {
-      process.destroyForcibly()
-      readerThread.join(1000)
-      return "Command timed out after ${COMMAND_TIMEOUT_SECONDS}s\n$out"
-    }
-    readerThread.join(1000)
-    return "[exit=${process.exitValue()}]\n$out"
+  private fun runShellCommand(context: Context, cmd: String): String {
+    val (exit, out) = SandboxRuntime.runShell(context, cmd)
+    return "[exit=$exit]\n${out.take(MAX_TOOL_RESULT_CHARS)}"
   }
 
   private fun isServerHealthy(): Boolean = runCatching {
