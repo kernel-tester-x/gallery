@@ -199,7 +199,7 @@ object GgufServerEngine {
           val delta = runCatching {
             JSONObject(data).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")
           }.getOrNull() ?: continue
-          val piece = delta.optString("content", "")
+          val piece = if (delta.isNull("content")) "" else delta.optString("content", "")
           if (piece.isNotEmpty()) {
             full.append(piece)
             onDelta(piece)
