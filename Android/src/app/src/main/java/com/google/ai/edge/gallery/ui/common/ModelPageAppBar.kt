@@ -193,8 +193,7 @@ fun ModelPageAppBar(
     modifier = modifier,
     // The back button.
     navigationIcon = {
-      val enableBackButton =
-        (task.id == BuiltInTaskId.LLM_XR_LANGUAGE_TEACHER || !isModelInitializing) && !inProgress
+      val enableBackButton = true
       IconButton(onClick = onBackClicked, enabled = enableBackButton) {
         Icon(
           imageVector = Icons.AutoMirrored.Rounded.ArrowBack,

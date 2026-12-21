@@ -169,6 +169,9 @@ fun ChatView(
   var navigatingUp by remember { mutableStateOf(false) }
 
   val handleNavigateUp = {
+    if (uiState.inProgress) {
+      onStopButtonClicked(selectedModel)
+    }
     navigatingUp = true
     navigateUp()
 
@@ -197,10 +200,9 @@ fun ChatView(
 
   // Handle system's edge swipe.
   BackHandler {
-    val isModelInitializing = selectedModel.initializing
     if (drawerState.isOpen) {
       scope.launch { drawerState.close() }
-    } else if (!isModelInitializing && !uiState.inProgress) {
+    } else {
       handleNavigateUp()
     }
   }
