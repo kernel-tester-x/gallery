@@ -113,7 +113,7 @@ internal object SandboxBundleInstaller {
             "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/root", "LANG=C.UTF-8", "TERM=xterm-256color", "GLIBC_TUNABLES=glibc.pthread.rseq=0",
             "DEBIAN_FRONTEND=noninteractive",
             "/bin/sh", "-c",
-            "apt-get update && apt-get install -y $pkgs",
+            "apt-get -o DPkg::Lock::Timeout=120 -f install -y && apt-get -o DPkg::Lock::Timeout=120 update && apt-get -o DPkg::Lock::Timeout=120 install -y --no-install-recommends $pkgs",
           ),
           extraEnv = arrayOf(
             "PROOT_LOADER=${File(nativeDir, "libprootloader.so").absolutePath}",
