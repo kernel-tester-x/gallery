@@ -84,6 +84,30 @@ import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.Task
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import com.google.ai.edge.gallery.data.BuiltInTaskId
+import com.google.ai.edge.gallery.proto.ImportedModel
+import com.google.ai.edge.gallery.proto.LlmConfig
+import com.google.ai.edge.gallery.tools.runtime.GgufCatalog
+import com.google.ai.edge.gallery.tools.runtime.GgufPreset
+import kotlinx.coroutines.launch
 import com.google.ai.edge.gallery.data.supportModelBenchmark
 import com.google.ai.edge.gallery.ui.common.ClickableLink
 import com.google.ai.edge.gallery.ui.common.RevealingText
@@ -158,6 +182,41 @@ fun ModelList(
   val headerAnimation = rememberTaskHeaderAnimation(enableAnimation = enableAnimation)
   val modelListProgress = headerAnimation.modelListProgress
   val modelItemExpandedStates = remember { mutableStateMapOf<String, Boolean>() }
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val isChatTask = task.id == BuiltInTaskId.LLM_CHAT
+  val totalRamGb = remember(context) { GgufCatalog.getTotalRamGb(context) }
+  var ggufQuery by remember { mutableStateOf("") }
+  var ggufSearching by remember { mutableStateOf(false) }
+  var ggufSearchResults by remember { mutableStateOf<List<GgufPreset>?>(null) }
+  var ggufError by remember { mutableStateOf<String?>(null) }
+  val ggufDownloadProgress = remember { mutableStateMapOf<String, Int>() }
+  var ggufRefreshTick by remember { mutableIntStateOf(0) }
+  val downloadedModels by
+    remember(task, models, importedModels) {
+      derivedStateOf {
+        (models + importedModels).filter { !it.isVariant && modelManagerViewModel.isModelDownloaded(it) }
+      }
+    }
+  fun registerGgufModel(file: java.io.File, preset: GgufPreset) {
+    val supportsThinking = file.name.contains("qwen3", ignoreCase = true) || file.name.contains("r1", ignoreCase = true)
+    val imported = ImportedModel.newBuilder()
+      .setFileName(file.name)
+      .setFileSize(file.length())
+      .setDisplayName(preset.title)
+      .setLlmConfig(
+        LlmConfig.newBuilder()
+          .addCompatibleAccelerators("CPU")
+          .setDefaultMaxTokens(4096)
+          .setDefaultTopk(40)
+          .setDefaultTopp(0.9f)
+          .setDefaultTemperature(0.7f)
+          .setSupportThinking(supportsThinking)
+          .build()
+      )
+      .build()
+    modelManagerViewModel.addImportedLlmModel(imported)
+  }
 
   val context = LocalContext.current
   val downloadedModels by remember(task) {
@@ -269,7 +328,29 @@ fun ModelList(
         }
       }
 
-      // Title for recommended models.
+      // Downloaded section for AI Chat.
+      if (isChatTask && downloadedModels.isNotEmpty()) {
+        item(key = "downloadedModelsTitle") {
+          Text(
+            "Downloaded",
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+          )
+        }
+        items(items = downloadedModels, key = { "dl_${it.name}" }) { model ->
+          ModelItem(
+            model = model,
+            task = task,
+            modelManagerViewModel = modelManagerViewModel,
+            onModelClicked = onModelClicked,
+            onBenchmarkClicked = onBenchmarkClicked,
+            isBenchmarkSupported = model.supportModelBenchmark,
+          )
+        }
+      }
+
+      // Title for recommended models (Google defaults kept intact).
       if (!models.isEmpty()) {
         item(key = "recommendedModelsTitle") {
           Row(
@@ -376,6 +457,124 @@ fun ModelList(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
+            }
+          }
+        }
+      }
+
+      // Coding models (GGUF via llama-server) + live HF search for AI Chat.
+      if (isChatTask) {
+        item(key = "codingModelsHeader") {
+          Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 4.dp)) {
+            Text(
+              "Coding models (GGUF)",
+              color = MaterialTheme.colorScheme.onSurface,
+              style = MaterialTheme.typography.labelLarge,
+              modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            OutlinedTextField(
+              value = ggufQuery,
+              onValueChange = { ggufQuery = it },
+              placeholder = { Text("Search Hugging Face GGUF (e.g. Qwen Coder)") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+              trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  if (ggufQuery.isNotEmpty() || ggufSearchResults != null) {
+                    IconButton(onClick = { ggufQuery = ""; ggufSearchResults = null; ggufError = null }) {
+                      Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                    }
+                  }
+                  IconButton(
+                    enabled = !ggufSearching,
+                    onClick = {
+                      ggufSearching = true; ggufError = null
+                      scope.launch {
+                        runCatching { GgufCatalog.searchHuggingFaceGguf(ggufQuery.trim()) }
+                          .onSuccess { ggufSearchResults = it }
+                          .onFailure { ggufError = it.message ?: "Search failed" }
+                        ggufSearching = false
+                      }
+                    },
+                  ) {
+                    if (ggufSearching) {
+                      CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                      Icon(Icons.Rounded.Search, contentDescription = "Search GGUF")
+                    }
+                  }
+                }
+              },
+            )
+            if (ggufError != null) {
+              Text(
+                ggufError.orEmpty(),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+              )
+            }
+          }
+        }
+        val ggufItems = ggufSearchResults ?: GgufCatalog.codingPresets
+        items(items = ggufItems, key = { "gguf_${it.id}_${ggufRefreshTick}" }) { preset ->
+          val (fitText, fitColorHex) = GgufCatalog.compatibilityLabel(totalRamGb, preset)
+          val progress = ggufDownloadProgress[preset.id]
+          val localFile = remember(preset.filename, ggufRefreshTick) {
+            GgufCatalog.findLocalFile(context, preset.filename)
+          }
+          val registered = importedModels.any { it.name == preset.filename }
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+          ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(preset.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(fitText, color = Color(fitColorHex), style = MaterialTheme.typography.labelSmall)
+              }
+              Text(preset.sizeLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              Text(preset.codingNote, style = MaterialTheme.typography.bodySmall)
+              if (progress != null && progress in 0..99) {
+                LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                Text("Downloading... $progress%", style = MaterialTheme.typography.labelSmall)
+              } else if (localFile != null && registered) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                  Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color(0xFF81C995), modifier = Modifier.size(16.dp))
+                  Text("Ready in Downloaded", style = MaterialTheme.typography.labelSmall)
+                }
+              } else if (localFile != null) {
+                OutlinedButton(onClick = { registerGgufModel(localFile, preset); ggufRefreshTick++ }) {
+                  Text("Add to Downloaded")
+                }
+              } else {
+                OutlinedButton(
+                  onClick = {
+                    ggufDownloadProgress[preset.id] = 0; ggufError = null
+                    scope.launch {
+                      runCatching {
+                        GgufCatalog.downloadModel(context, preset) { pct -> ggufDownloadProgress[preset.id] = pct }
+                      }.onSuccess { file ->
+                        ggufDownloadProgress.remove(preset.id)
+                        registerGgufModel(file, preset)
+                        ggufRefreshTick++
+                      }.onFailure {
+                        ggufDownloadProgress.remove(preset.id)
+                        ggufError = "Download failed: ${it.message}"
+                      }
+                    }
+                  },
+                  modifier = Modifier.padding(top = 4.dp),
+                ) {
+                  Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                  Spacer(modifier = Modifier.size(6.dp))
+                  Text("Download")
+                }
+              }
             }
           }
         }
