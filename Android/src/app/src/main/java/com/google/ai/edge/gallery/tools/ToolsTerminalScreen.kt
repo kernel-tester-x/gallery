@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.tools.runtime.SandboxRuntime
 import kotlinx.coroutines.Dispatchers
@@ -76,7 +79,23 @@ fun ToolsTerminalScreen(onBack: () -> Unit) {
     }
   }
 
+  fun submitCommand() {
+    val cmd = commandInput.trim()
+    if (running || cmd.isEmpty()) return
+    commandInput = ""
+    running = true
+    logText += "$ $cmd\n"
+    scope.launch {
+      val (exit, out) = withContext(Dispatchers.IO) {
+        SandboxRuntime.runShell(context, cmd)
+      }
+      logText += "$out\n[exit=$exit]\n\n"
+      running = false
+    }
+  }
+
   LaunchedEffect(Unit) { runProbe() }
+  LaunchedEffect(logText) { scrollState.animateScrollTo(scrollState.maxValue) }
 
   Scaffold(
     topBar = {
@@ -135,23 +154,13 @@ fun ToolsTerminalScreen(onBack: () -> Unit) {
           onValueChange = { commandInput = it },
           modifier = Modifier.weight(1f),
           singleLine = true,
+          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+          keyboardActions = KeyboardActions(onSend = { submitCommand() }),
           placeholder = { Text("Run shell command...") },
         )
         IconButton(
           enabled = !running && commandInput.isNotBlank(),
-          onClick = {
-            val cmd = commandInput.trim()
-            commandInput = ""
-            running = true
-            logText += "$ $cmd\n"
-            scope.launch {
-              val (exit, out) = withContext(Dispatchers.IO) {
-                SandboxRuntime.runShell(context, cmd)
-              }
-              logText += "$out\n[exit=$exit]\n\n"
-              running = false
-            }
-          },
+          onClick = { submitCommand() },
         ) {
           Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Run")
         }
