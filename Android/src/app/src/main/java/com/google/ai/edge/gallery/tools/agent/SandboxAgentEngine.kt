@@ -23,6 +23,7 @@ object SandboxAgentEngine {
   private const val MAX_TOOL_RESULT_CHARS = 4000
   private const val MAX_OUTPUT_TOKENS = 2048
   private const val COMMAND_TIMEOUT_SECONDS = 30L
+  private val TOOL_TAG_REGEX = Regex("<tool>([\\s\\S]*?)</tool>")
 
   private const val SYSTEM_PROMPT = """You are a local coding assistant running inside the user's sandbox workspace on Android.
 For normal conversation, reply clearly and concisely without tool tags.
@@ -93,9 +94,9 @@ Rules:
         return@withContext Result.failure(err)
       }
 
-      val toolMatch = Regex("<tool>([\\s\\S]*?)</tool>").find(reply)
+      val toolMatch = TOOL_TAG_REGEX.find(reply)
       val tailVisible = reply.substring(minOf(sentLen, reply.length))
-        .replace(Regex("<tool>[\\s\\S]*?</tool>"), "")
+        .replace(TOOL_TAG_REGEX, "")
         .trim()
       if (tailVisible.isNotEmpty()) {
         val piece = if (toolMatch != null) "$tailVisible\n" else tailVisible
