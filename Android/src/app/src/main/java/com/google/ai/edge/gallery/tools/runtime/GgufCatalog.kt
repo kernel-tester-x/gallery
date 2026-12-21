@@ -31,7 +31,7 @@ object GgufCatalog {
       title = "Qwen3.5 4B (Top 8GB Coding Pick)",
       minRamGb = 6,
       sizeGb = 3.4,
-      sizeLabel = "3.4 GB Â· 6GB+ RAM",
+      sizeLabel = "3.4 GB · 6GB+ RAM",
       codingNote = "Best all-round coding, tool calling & reasoning on 8 GB RAM.",
       filename = "Qwen3.5-4B-Q4_K_M.gguf",
       downloadUrl = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
@@ -41,7 +41,7 @@ object GgufCatalog {
       title = "Qwen3 4B Instruct (2507)",
       minRamGb = 4,
       sizeGb = 2.5,
-      sizeLabel = "2.5 GB Â· 4GB+ RAM",
+      sizeLabel = "2.5 GB · 4GB+ RAM",
       codingNote = "Fast 4B coding & tool calling with zero thinking lag.",
       filename = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
       downloadUrl = "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
@@ -51,7 +51,7 @@ object GgufCatalog {
       title = "Qwen2.5 Coder 3B Instruct",
       minRamGb = 4,
       sizeGb = 2.0,
-      sizeLabel = "2.0 GB Â· 4GB+ RAM",
+      sizeLabel = "2.0 GB · 4GB+ RAM",
       codingNote = "Dedicated lightweight coding model for fast local edits.",
       filename = "Qwen2.5-Coder-3B-Instruct-abliterated.Q4_K_M.gguf",
       downloadUrl = "https://huggingface.co/MaziyarPanahi/Qwen2.5-Coder-3B-Instruct-abliterated-GGUF/resolve/main/Qwen2.5-Coder-3B-Instruct-abliterated.Q4_K_M.gguf",
@@ -61,7 +61,7 @@ object GgufCatalog {
       title = "Qwen3 1.7B (Ultra-Fast)",
       minRamGb = 3,
       sizeGb = 1.1,
-      sizeLabel = "1.1 GB Â· 3GB+ RAM",
+      sizeLabel = "1.1 GB · 3GB+ RAM",
       codingNote = "Fastest mobile CPU prefill for quick coding & shell steps.",
       filename = "Qwen3-1.7B-Q4_K_M.gguf",
       downloadUrl = "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
@@ -71,7 +71,7 @@ object GgufCatalog {
       title = "Phi-3.5 Mini 3.8B",
       minRamGb = 4,
       sizeGb = 2.2,
-      sizeLabel = "2.2 GB Â· 4GB+ RAM",
+      sizeLabel = "2.2 GB · 4GB+ RAM",
       codingNote = "Lightweight coding and structured reasoning.",
       filename = "Phi-3.5-mini-instruct-Q4_K_M.gguf",
       downloadUrl = "https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF/resolve/main/Phi-3.5-mini-instruct-Q4_K_M.gguf",
@@ -81,7 +81,7 @@ object GgufCatalog {
       title = "Qwen3 8B",
       minRamGb = 8,
       sizeGb = 5.0,
-      sizeLabel = "5.0 GB Â· 8GB+ RAM",
+      sizeLabel = "5.0 GB · 8GB+ RAM",
       codingNote = "High-accuracy coding; close background apps on 8 GB RAM.",
       filename = "Qwen3-8B-Q4_K_M.gguf",
       downloadUrl = "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
@@ -91,7 +91,7 @@ object GgufCatalog {
       title = "Qwen3.5 9B",
       minRamGb = 8,
       sizeGb = 5.7,
-      sizeLabel = "5.7 GB Â· 8-12GB RAM",
+      sizeLabel = "5.7 GB · 8-12GB RAM",
       codingNote = "Flagship compact multi-file coder (tight fit on 8 GB RAM).",
       filename = "Qwen3.5-9B-Q4_K_M.gguf",
       downloadUrl = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf",
@@ -107,7 +107,7 @@ object GgufCatalog {
 
   fun compatibilityLabel(ramGb: Double, preset: GgufPreset): Pair<String, Long> = when {
     ramGb >= preset.minRamGb + 1.5 -> "Compatible" to 0xFF81C995L
-    ramGb >= preset.minRamGb - 0.5 -> "Tight fit Â· Close apps" to 0xFFF59E0BL
+    ramGb >= preset.minRamGb - 0.5 -> "Tight fit · Close apps" to 0xFFF59E0BL
     else -> "Needs ${preset.minRamGb + 2}GB+ RAM" to 0xFFEF4444L
   }
 
@@ -174,8 +174,8 @@ object GgufCatalog {
           title = repo.substringAfter("/"),
           minRamGb = minRam,
           sizeGb = gb,
-          sizeLabel = String.format("%.2f GB Â· %dGB+ RAM", gb, minRam),
-          codingNote = "Hugging Face Â· %,d downloads Â· %s".format(downloads, repo),
+          sizeLabel = String.format("%.2f GB · %dGB+ RAM", gb, minRam),
+          codingNote = "Hugging Face · %,d downloads · %s".format(downloads, repo),
           filename = shortFile,
           downloadUrl = "https://huggingface.co/$repo/resolve/main/$pickName",
         )
