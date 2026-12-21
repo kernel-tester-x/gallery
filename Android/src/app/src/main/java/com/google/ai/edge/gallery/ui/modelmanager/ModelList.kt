@@ -182,7 +182,6 @@ fun ModelList(
   val headerAnimation = rememberTaskHeaderAnimation(enableAnimation = enableAnimation)
   val modelListProgress = headerAnimation.modelListProgress
   val modelItemExpandedStates = remember { mutableStateMapOf<String, Boolean>() }
-  val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val isChatTask = task.id == BuiltInTaskId.LLM_CHAT
   val totalRamGb = remember(context) { GgufCatalog.getTotalRamGb(context) }
@@ -192,12 +191,6 @@ fun ModelList(
   var ggufError by remember { mutableStateOf<String?>(null) }
   val ggufDownloadProgress = remember { mutableStateMapOf<String, Int>() }
   var ggufRefreshTick by remember { mutableIntStateOf(0) }
-  val downloadedModels by
-    remember(task, models, importedModels) {
-      derivedStateOf {
-        (models + importedModels).filter { !it.isVariant && modelManagerViewModel.isModelDownloaded(it) }
-      }
-    }
   fun registerGgufModel(file: java.io.File, preset: GgufPreset) {
     val supportsThinking = file.name.contains("qwen3", ignoreCase = true) || file.name.contains("r1", ignoreCase = true)
     val imported = ImportedModel.newBuilder()
