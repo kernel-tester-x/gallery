@@ -49,9 +49,10 @@ object GgufServerEngine {
         readTimeout = 800
         requestMethod = "GET"
       }
-      val ok = conn.responseCode in 200..299
+      val code = conn.responseCode
+      runCatching { (if (code in 200..299) conn.inputStream else conn.errorStream)?.close() }
       conn.disconnect()
-      ok
+      code in 200..299
     } catch (_: Throwable) {
       false
     }
@@ -82,6 +83,8 @@ object GgufServerEngine {
         "--host", HOST,
         "--port", PORT.toString(),
         "-c", contextSize.toString(),
+        "-np", "1",
+        "--no-warmup",
         "-t", threads.toString(),
       ),
       env = arrayOf(
@@ -102,10 +105,17 @@ object GgufServerEngine {
     runCatching { ParcelFileDescriptor.adoptFd(spawned[1]).close() }
     if (spawned[2] >= 0) runCatching { ParcelFileDescriptor.adoptFd(spawned[2]).close() }
 
-    repeat(60) {
-      if (checkHealth()) return Result.success(Unit)
+    val trace = File(context.cacheDir, "gguf_init.log")
+    trace.writeText("startModel: spawned pid=$activePid model=${modelFile.name} ctx=$contextSize\n")
+    repeat(90) {
+      val ok = checkHealth()
+      if (ok) {
+        runCatching { trace.appendText("health: OK\n") }
+        return Result.success(Unit)
+      }
       delay(500)
     }
+    runCatching { trace.appendText("health: TIMEOUT\n") }
     stop()
     return Result.failure(IllegalStateException("llama-server did not become healthy on $BASE_URL"))
   }

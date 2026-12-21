@@ -50,6 +50,7 @@ object GgufModelHelper : LlmModelHelper {
     val scope = coroutineScope ?: CoroutineScope(Dispatchers.IO)
     scope.launch(Dispatchers.IO) {
       val err = loadModel(context, model, taskId, supportImage, supportAudio)
+      runCatching { File(context.cacheDir, "gguf_init.log").appendText("onDone: err=${err.orEmpty()} instance=${model.instance != null}\n") }
       withContext(Dispatchers.Main) { onDone(err.orEmpty()) }
     }
   }
@@ -69,7 +70,7 @@ object GgufModelHelper : LlmModelHelper {
     val res = GgufServerEngine.startModel(
       context = context,
       modelFile = modelFile,
-      contextSize = ctxSize.coerceIn(512, 32768),
+      contextSize = ctxSize.coerceIn(512, 2048),
     )
     if (res.isSuccess) {
       model.instance = GgufServerEngine
