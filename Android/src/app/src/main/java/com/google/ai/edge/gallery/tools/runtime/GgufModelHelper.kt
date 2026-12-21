@@ -8,6 +8,7 @@ import com.google.ai.edge.gallery.data.markInitialized
 import com.google.ai.edge.gallery.runtime.CleanUpListener
 import com.google.ai.edge.gallery.runtime.LlmModelHelper
 import com.google.ai.edge.gallery.runtime.ResultListener
+import com.google.ai.edge.gallery.tools.agent.SandboxAgentEngine
 import com.google.ai.edge.gallery.tools.agent.SandboxToolLayer
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Message
@@ -199,24 +200,31 @@ object GgufModelHelper : LlmModelHelper {
       enableThinking = enableThinking,
     )
     activeJob = scope.launch(Dispatchers.IO) {
-      val messages = buildMessages(input)
-      val result = GgufServerEngine.chatStream(
-        messages = messages,
-        config = config,
-        isCancelled = { !isActive },
-        onDelta = { delta -> resultListener(delta, false, null) },
-      )
+      val ctx = appContext
+      val result = if (ctx != null) {
+        val historySnapshot = synchronized(historyLock) { chatHistory.toList() }
+        SandboxAgentEngine.runSession(
+          context = ctx,
+          prompt = input,
+          history = historySnapshot,
+          enableThinking = enableThinking,
+          onDelta = { delta -> resultListener(delta, false, null) },
+          onStatus = { st -> if (st.isNotBlank()) resultListener("\n[$st]\n", false, null) },
+          isStopped = { !isActive },
+        )
+      } else {
+        val messages = buildMessages(input)
+        GgufServerEngine.chatStream(
+          messages = messages,
+          config = config,
+          isCancelled = { !isActive },
+          onDelta = { delta -> resultListener(delta, false, null) },
+        )
+      }
       result.onSuccess { reply ->
         synchronized(historyLock) {
           chatHistory.add("user" to input)
           chatHistory.add("assistant" to reply)
-        }
-        val ctx = appContext
-        val toolCall = SandboxToolLayer.parseToolCallFallback(reply)
-        if (ctx != null && toolCall != null) {
-          val toolOut = SandboxToolLayer.execute(ctx, toolCall)
-            .getOrElse { "Tool error: ${it.message}" }
-          resultListener("\n\n[Sandbox result]\n$toolOut", false, null)
         }
         resultListener("", true, null)
       }.onFailure { err ->
