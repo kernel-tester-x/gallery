@@ -2,29 +2,33 @@ package com.google.ai.edge.gallery.tools.runtime
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.markInitialized
-import com.google.ai.edge.litertlm.Contents
-import com.google.ai.edge.litertlm.Message
-import com.google.ai.edge.litertlm.ToolProvider
-import kotlinx.coroutines.CoroutineScope
-import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.runtime.CleanUpListener
 import com.google.ai.edge.gallery.runtime.LlmModelHelper
 import com.google.ai.edge.gallery.runtime.ResultListener
-import com.google.ai.edge.gallery.tools.agent.SandboxToolCall
 import com.google.ai.edge.gallery.tools.agent.SandboxToolLayer
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.ToolProvider
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 object GgufModelHelper : LlmModelHelper {
+  private const val DEFAULT_SYSTEM_PROMPT = "You are a helpful assistant running on the user's phone. Be concise."
   @Volatile private var appContext: Context? = null
   @Volatile private var systemPrompt: String = ""
   @Volatile private var activeJob: Job? = null
+  private val historyLock = Any()
+  private val chatHistory = ArrayList<Pair<String, String>>()
 
   override fun initialize(
     context: Context,
@@ -50,7 +54,6 @@ object GgufModelHelper : LlmModelHelper {
     val scope = coroutineScope ?: CoroutineScope(Dispatchers.IO)
     scope.launch(Dispatchers.IO) {
       val err = loadModel(context, model, taskId, supportImage, supportAudio)
-      runCatching { File(context.cacheDir, "gguf_init.log").appendText("onDone: err=${err.orEmpty()} instance=${model.instance != null}\n") }
       withContext(Dispatchers.Main) { onDone(err.orEmpty()) }
     }
   }
@@ -65,12 +68,11 @@ object GgufModelHelper : LlmModelHelper {
   ): String? {
     appContext = context.applicationContext
     val modelFile = resolveModelFile(context, model) ?: return missingModelMessage(context, model)
-    val ctxSize = model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = 4096)
-    // progress suppressed: Gallery treats non-empty onProgress here as init error
+    val ctxSize = model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = 2048).coerceIn(512, 4096)
     val res = GgufServerEngine.startModel(
       context = context,
       modelFile = modelFile,
-      contextSize = ctxSize.coerceIn(512, 2048),
+      contextSize = ctxSize,
     )
     if (res.isSuccess) {
       model.instance = GgufServerEngine
@@ -125,6 +127,7 @@ object GgufModelHelper : LlmModelHelper {
     enableResponseFormat: Boolean,
   ) {
     systemPrompt = systemInstruction?.toString().orEmpty()
+    synchronized(historyLock) { chatHistory.clear() }
   }
 
   override fun resetConversationOrThrow(
@@ -139,14 +142,36 @@ object GgufModelHelper : LlmModelHelper {
   ) {
     check(GgufServerEngine.isRunning()) { "GGUF llama-server is not running" }
     systemPrompt = systemInstruction?.toString().orEmpty()
+    synchronized(historyLock) { chatHistory.clear() }
   }
 
   override fun cleanUp(model: Model, onDone: () -> Unit) {
     activeJob?.cancel()
     activeJob = null
+    synchronized(historyLock) { chatHistory.clear() }
     GgufServerEngine.stop()
     model.instance = null
     onDone()
+  }
+
+  private fun buildMessages(userInput: String): JSONArray {
+    val msgs = JSONArray()
+    val sys = systemPrompt.ifBlank { DEFAULT_SYSTEM_PROMPT }
+    msgs.put(JSONObject().put("role", "system").put("content", sys))
+    synchronized(historyLock) {
+      var used = 0
+      val kept = ArrayList<Pair<String, String>>()
+      for (m in chatHistory.asReversed()) {
+        used += m.second.length
+        if (used > 6000 && kept.isNotEmpty()) break
+        kept.add(m)
+      }
+      for (m in kept.asReversed()) {
+        msgs.put(JSONObject().put("role", m.first).put("content", m.second))
+      }
+    }
+    msgs.put(JSONObject().put("role", "user").put("content", userInput))
+    return msgs
   }
 
   override fun runInference(
@@ -163,24 +188,33 @@ object GgufModelHelper : LlmModelHelper {
   ) {
     val scope = coroutineScope ?: CoroutineScope(Dispatchers.IO)
     val config = GgufGenerationConfig(
-      maxTokens = model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = 2048),
+      maxTokens = model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = 768).coerceIn(64, 4096),
       topK = model.getIntConfigValue(key = ConfigKeys.TOPK, defaultValue = 40),
       topP = model.getFloatConfigValue(key = ConfigKeys.TOPP, defaultValue = 0.95f).toDouble(),
-      temperature = model.getFloatConfigValue(key = ConfigKeys.TEMPERATURE, defaultValue = 0.8f).toDouble(),
+      temperature = model.getFloatConfigValue(key = ConfigKeys.TEMPERATURE, defaultValue = 0.7f).toDouble(),
       systemPrompt = systemPrompt,
     )
     activeJob = scope.launch(Dispatchers.IO) {
-      val result = GgufServerEngine.chatComplete(input, config)
+      val messages = buildMessages(input)
+      val result = GgufServerEngine.chatStream(
+        messages = messages,
+        config = config,
+        isCancelled = { !isActive },
+        onDelta = { delta -> resultListener(delta, false, null) },
+      )
       result.onSuccess { reply ->
+        synchronized(historyLock) {
+          chatHistory.add("user" to input)
+          chatHistory.add("assistant" to reply)
+        }
         val ctx = appContext
-        val toolCall = parseSandboxToolCall(reply)
+        val toolCall = SandboxToolLayer.parseToolCallFallback(reply)
         if (ctx != null && toolCall != null) {
           val toolOut = SandboxToolLayer.execute(ctx, toolCall)
             .getOrElse { "Tool error: ${it.message}" }
-          resultListener("$reply\n\n[Sandbox result]\n$toolOut", true, null)
-        } else {
-          resultListener(reply, true, null)
+          resultListener("\n\n[Sandbox result]\n$toolOut", false, null)
         }
+        resultListener("", true, null)
       }.onFailure { err ->
         onError(err.message ?: "GGUF inference failed")
       }
@@ -190,18 +224,5 @@ object GgufModelHelper : LlmModelHelper {
   override fun stopResponse(model: Model) {
     activeJob?.cancel()
     activeJob = null
-  }
-
-  private fun parseSandboxToolCall(text: String): SandboxToolCall? {
-    val start = text.indexOf("{\"tool\"")
-    if (start < 0) return null
-    val end = text.indexOf('}', start)
-    if (end < 0) return null
-    return runCatching {
-      val obj = JSONObject(text.substring(start, text.lastIndexOf('}') + 1))
-      val tool = obj.optString("tool")
-      if (tool.isBlank()) return null
-      SandboxToolCall(tool = tool, args = obj.optJSONObject("args") ?: JSONObject())
-    }.getOrNull()
   }
 }

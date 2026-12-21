@@ -10,10 +10,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class GgufGenerationConfig(
-  val maxTokens: Int = 2048,
+  val maxTokens: Int = 768,
   val topK: Int = 40,
   val topP: Double = 0.95,
-  val temperature: Double = 0.8,
+  val temperature: Double = 0.7,
   val systemPrompt: String = "",
 )
 
@@ -35,6 +35,11 @@ object GgufServerEngine {
   @Volatile private var activePid: Int = -1
   @Volatile private var activeModelPath: String? = null
 
+  fun recommendedThreads(): Int {
+    val cores = Runtime.getRuntime().availableProcessors()
+    return if (cores >= 8) 4 else (cores - 2).coerceIn(2, 4)
+  }
+
   fun isServerBinaryPresent(context: Context): Boolean {
     val file = File(context.applicationInfo.nativeLibraryDir, "libllama_server.so")
     return file.exists() && file.canExecute()
@@ -45,8 +50,8 @@ object GgufServerEngine {
   fun checkHealth(): Boolean {
     return try {
       val conn = (URL("$BASE_URL/health").openConnection() as HttpURLConnection).apply {
-        connectTimeout = 800
-        readTimeout = 800
+        connectTimeout = 750
+        readTimeout = 750
         requestMethod = "GET"
       }
       val code = conn.responseCode
@@ -61,8 +66,8 @@ object GgufServerEngine {
   suspend fun startModel(
     context: Context,
     modelFile: File,
-    contextSize: Int = 4096,
-    threads: Int = Runtime.getRuntime().availableProcessors().coerceIn(2, 6),
+    contextSize: Int = 2048,
+    threads: Int = recommendedThreads(),
   ): Result<Unit> {
     if (activeModelPath == modelFile.absolutePath && isRunning()) {
       return Result.success(Unit)
@@ -76,16 +81,24 @@ object GgufServerEngine {
       return Result.failure(IllegalArgumentException("Model file not found: ${modelFile.name}"))
     }
     val logFile = File(context.cacheDir, "llama_server.log")
+    runCatching { logFile.writeText("") }
     val spawned = NativeSpawn.spawn(
       argv = arrayOf(
         bin.absolutePath,
         "-m", modelFile.absolutePath,
+        "--jinja",
+        "--flash-attn", "on",
+        "--ctx-size", contextSize.toString(),
+        "--parallel", "1",
+        "--cache-type-k", "q8_0",
+        "--cache-type-v", "q8_0",
+        "--batch-size", "256",
+        "--ubatch-size", "256",
+        "--threads", threads.toString(),
+        "--threads-batch", threads.toString(),
+        "--reasoning-budget", "0",
         "--host", HOST,
         "--port", PORT.toString(),
-        "-c", contextSize.toString(),
-        "-np", "1",
-        "--no-warmup",
-        "-t", threads.toString(),
       ),
       env = arrayOf(
         "LD_LIBRARY_PATH=${context.applicationInfo.nativeLibraryDir}",
@@ -105,19 +118,72 @@ object GgufServerEngine {
     runCatching { ParcelFileDescriptor.adoptFd(spawned[1]).close() }
     if (spawned[2] >= 0) runCatching { ParcelFileDescriptor.adoptFd(spawned[2]).close() }
 
-    val trace = File(context.cacheDir, "gguf_init.log")
-    trace.writeText("startModel: spawned pid=$activePid model=${modelFile.name} ctx=$contextSize\n")
-    repeat(90) {
-      val ok = checkHealth()
-      if (ok) {
-        runCatching { trace.appendText("health: OK\n") }
-        return Result.success(Unit)
-      }
-      delay(500)
+    repeat(120) {
+      if (checkHealth()) return Result.success(Unit)
+      delay(450)
     }
-    runCatching { trace.appendText("health: TIMEOUT\n") }
     stop()
     return Result.failure(IllegalStateException("llama-server did not become healthy on $BASE_URL"))
+  }
+
+  fun chatStream(
+    messages: JSONArray,
+    config: GgufGenerationConfig,
+    isCancelled: () -> Boolean,
+    onDelta: (String) -> Unit,
+  ): Result<String> {
+    var conn: HttpURLConnection? = null
+    return try {
+      val payload = JSONObject()
+        .put("model", "local")
+        .put("stream", true)
+        .put("max_tokens", config.maxTokens)
+        .put("top_k", config.topK)
+        .put("top_p", config.topP)
+        .put("temperature", config.temperature)
+        .put("cache_prompt", true)
+        .put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
+        .put("messages", messages)
+
+      conn = (URL("$BASE_URL/v1/chat/completions").openConnection() as HttpURLConnection).apply {
+        connectTimeout = 5_000
+        readTimeout = 10 * 60 * 1000
+        requestMethod = "POST"
+        doOutput = true
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Accept", "text/event-stream")
+      }
+      conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+      val code = conn.responseCode
+      if (code !in 200..299) {
+        val err = conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty().take(300)
+        return Result.failure(IllegalStateException("Engine returned HTTP $code: $err"))
+      }
+      val full = StringBuilder()
+      conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+        while (true) {
+          if (isCancelled()) break
+          val line = reader.readLine() ?: break
+          if (!line.startsWith("data:")) continue
+          val data = line.removePrefix("data:").trim()
+          if (data.isEmpty()) continue
+          if (data == "[DONE]") break
+          val delta = runCatching {
+            JSONObject(data).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")
+          }.getOrNull() ?: continue
+          val piece = delta.optString("content", "")
+          if (piece.isNotEmpty()) {
+            full.append(piece)
+            onDelta(piece)
+          }
+        }
+      }
+      Result.success(full.toString())
+    } catch (t: Throwable) {
+      Result.failure(t)
+    } finally {
+      conn?.disconnect()
+    }
   }
 
   fun chatComplete(userPrompt: String, config: GgufGenerationConfig): Result<String> {
@@ -126,43 +192,7 @@ object GgufServerEngine {
       messages.put(JSONObject().put("role", "system").put("content", config.systemPrompt))
     }
     messages.put(JSONObject().put("role", "user").put("content", userPrompt))
-    return chatCompleteMessages(messages, config)
-  }
-
-  fun chatCompleteMessages(messages: JSONArray, config: GgufGenerationConfig): Result<String> {
-    return try {
-      val payload = JSONObject()
-        .put("messages", messages)
-        .put("max_tokens", config.maxTokens)
-        .put("top_k", config.topK)
-        .put("top_p", config.topP)
-        .put("temperature", config.temperature)
-        .put("stream", false)
-
-      val conn = (URL("$BASE_URL/v1/chat/completions").openConnection() as HttpURLConnection).apply {
-        connectTimeout = 5000
-        readTimeout = 120000
-        requestMethod = "POST"
-        setRequestProperty("Content-Type", "application/json")
-        doOutput = true
-      }
-      conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-      val code = conn.responseCode
-      val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-      val body = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-      conn.disconnect()
-      if (code !in 200..299) {
-        return Result.failure(IllegalStateException("llama-server HTTP $code: ${body.take(300)}"))
-      }
-      val json = JSONObject(body)
-      val reply = json.getJSONArray("choices")
-        .getJSONObject(0)
-        .getJSONObject("message")
-        .getString("content")
-      Result.success(reply)
-    } catch (t: Throwable) {
-      Result.failure(t)
-    }
+    return chatStream(messages, config, isCancelled = { false }, onDelta = {})
   }
 
   fun stop() {
