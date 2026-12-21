@@ -187,12 +187,16 @@ object GgufModelHelper : LlmModelHelper {
     responseJsonSchema: String?,
   ) {
     val scope = coroutineScope ?: CoroutineScope(Dispatchers.IO)
+    val enableThinking =
+      extraContext["enable_thinking"] == "true" ||
+        model.getBooleanConfigValue(key = ConfigKeys.ENABLE_THINKING, defaultValue = false)
     val config = GgufGenerationConfig(
       maxTokens = model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = 768).coerceIn(64, 4096),
       topK = model.getIntConfigValue(key = ConfigKeys.TOPK, defaultValue = 40),
       topP = model.getFloatConfigValue(key = ConfigKeys.TOPP, defaultValue = 0.95f).toDouble(),
       temperature = model.getFloatConfigValue(key = ConfigKeys.TEMPERATURE, defaultValue = 0.7f).toDouble(),
       systemPrompt = systemPrompt,
+      enableThinking = enableThinking,
     )
     activeJob = scope.launch(Dispatchers.IO) {
       val messages = buildMessages(input)

@@ -65,6 +65,8 @@ import com.google.ai.edge.gallery.customtasks.xrlanguageteacher.models.xrTeacher
 import com.google.ai.edge.gallery.data.BuiltInTaskId
 import com.google.ai.edge.gallery.data.Config
 import com.google.ai.edge.gallery.data.ConfigKeys
+import com.google.ai.edge.gallery.data.BooleanSwitchConfig
+import com.google.ai.edge.gallery.tools.runtime.GgufServerEngine
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelCapability
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
@@ -417,6 +419,23 @@ fun TaskConfigDialog(
           }
         } else {
           removeIf { it.key == ConfigKeys.ENABLE_AUTO_CONTEXT_COMPACT }
+        }
+        val isGguf = model.name.endsWith(".gguf", ignoreCase = true) || model.downloadFileName.endsWith(".gguf", ignoreCase = true)
+        if (isGguf) {
+          removeIf {
+            it.key == ConfigKeys.ACCELERATOR ||
+              it.key == ConfigKeys.VISION_ACCELERATOR ||
+              it.key == ConfigKeys.VISUAL_TOKEN_BUDGET ||
+              it.key == ConfigKeys.ENABLE_SPECULATIVE_DECODING ||
+              it.key == ConfigKeys.ENABLE_AUTO_CONTEXT_COMPACT
+          }
+          if (GgufServerEngine.activeSupportsThinking) {
+            if (none { it.key == ConfigKeys.ENABLE_THINKING }) {
+              add(BooleanSwitchConfig(key = ConfigKeys.ENABLE_THINKING, defaultValue = false))
+            }
+          } else {
+            removeIf { it.key == ConfigKeys.ENABLE_THINKING }
+          }
         }
       }
     }

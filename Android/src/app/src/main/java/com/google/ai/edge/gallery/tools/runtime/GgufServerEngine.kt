@@ -15,17 +15,8 @@ data class GgufGenerationConfig(
   val topP: Double = 0.95,
   val temperature: Double = 0.7,
   val systemPrompt: String = "",
+  val enableThinking: Boolean = false,
 )
-
-object GgufConfigCaps {
-  val SUPPORTED_CONTROLS = listOf("Max tokens", "TopK", "TopP", "Temperature", "System prompt")
-  val HIDDEN_CONTROLS = listOf(
-    "Visual token budget (text-only GGUF)",
-    "Accelerator GPU toggle (CPU-only llama-server)",
-    "Enable thinking",
-    "Enable speculative decoding",
-  )
-}
 
 object GgufServerEngine {
   private const val HOST = "127.0.0.1"
@@ -34,6 +25,8 @@ object GgufServerEngine {
 
   @Volatile private var activePid: Int = -1
   @Volatile private var activeModelPath: String? = null
+  @Volatile var activeSupportsThinking: Boolean = false
+    private set
 
   fun recommendedThreads(): Int {
     val cores = Runtime.getRuntime().availableProcessors()
@@ -63,6 +56,38 @@ object GgufServerEngine {
     }
   }
 
+  private fun detectThinkingSupport(modelFileName: String): Boolean {
+    val lower = modelFileName.lowercase()
+    val nameHit = listOf("qwen3", "qwen-3", "deepseek-r1", "-r1", "qwq", "think", "reason").any { lower.contains(it) }
+    val propsText = runCatching {
+      val c = (URL("$BASE_URL/props").openConnection() as HttpURLConnection).apply {
+        connectTimeout = 1000
+        readTimeout = 1500
+      }
+      if (c.responseCode in 200..299) {
+        c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }.also { c.disconnect() }
+      } else {
+        c.disconnect()
+        ""
+      }
+    }.getOrDefault("").lowercase()
+    val propsHit = propsText.contains("enable_thinking") || propsText.contains("<think>") || propsText.contains("reasoning")
+    val modelsText = runCatching {
+      val c = (URL("$BASE_URL/v1/models").openConnection() as HttpURLConnection).apply {
+        connectTimeout = 1000
+        readTimeout = 1500
+      }
+      if (c.responseCode in 200..299) {
+        c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }.also { c.disconnect() }
+      } else {
+        c.disconnect()
+        ""
+      }
+    }.getOrDefault("").lowercase()
+    val modelsHit = listOf("qwen3", "deepseek-r1", "qwq", "think", "reason").any { modelsText.contains(it) }
+    return nameHit || propsHit || modelsHit
+  }
+
   suspend fun startModel(
     context: Context,
     modelFile: File,
@@ -70,6 +95,7 @@ object GgufServerEngine {
     threads: Int = recommendedThreads(),
   ): Result<Unit> {
     if (activeModelPath == modelFile.absolutePath && isRunning()) {
+      activeSupportsThinking = detectThinkingSupport(modelFile.name)
       return Result.success(Unit)
     }
     stop()
@@ -96,7 +122,6 @@ object GgufServerEngine {
         "--ubatch-size", "256",
         "--threads", threads.toString(),
         "--threads-batch", threads.toString(),
-        "--reasoning-budget", "0",
         "--host", HOST,
         "--port", PORT.toString(),
       ),
@@ -119,7 +144,10 @@ object GgufServerEngine {
     if (spawned[2] >= 0) runCatching { ParcelFileDescriptor.adoptFd(spawned[2]).close() }
 
     repeat(120) {
-      if (checkHealth()) return Result.success(Unit)
+      if (checkHealth()) {
+        activeSupportsThinking = detectThinkingSupport(modelFile.name)
+        return Result.success(Unit)
+      }
       delay(450)
     }
     stop()
@@ -142,7 +170,7 @@ object GgufServerEngine {
         .put("top_p", config.topP)
         .put("temperature", config.temperature)
         .put("cache_prompt", true)
-        .put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
+        .put("chat_template_kwargs", JSONObject().put("enable_thinking", config.enableThinking))
         .put("messages", messages)
 
       conn = (URL("$BASE_URL/v1/chat/completions").openConnection() as HttpURLConnection).apply {
@@ -203,5 +231,6 @@ object GgufServerEngine {
     }
     activePid = -1
     activeModelPath = null
+    activeSupportsThinking = false
   }
 }
