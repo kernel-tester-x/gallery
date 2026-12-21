@@ -183,6 +183,7 @@ fun ModelList(
   val modelListProgress = headerAnimation.modelListProgress
   val modelItemExpandedStates = remember { mutableStateMapOf<String, Boolean>() }
   val scope = rememberCoroutineScope()
+  val context = LocalContext.current
   val isChatTask = task.id == BuiltInTaskId.LLM_CHAT
   val totalRamGb = remember(context) { GgufCatalog.getTotalRamGb(context) }
   var ggufQuery by remember { mutableStateOf("") }
@@ -211,7 +212,6 @@ fun ModelList(
     modelManagerViewModel.addImportedLlmModel(imported)
   }
 
-  val context = LocalContext.current
   val downloadedModels by remember(task) {
     derivedStateOf {
       val trigger = task.updateTrigger.value
