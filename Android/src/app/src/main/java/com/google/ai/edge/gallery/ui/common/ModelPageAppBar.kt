@@ -420,7 +420,7 @@ fun TaskConfigDialog(
         } else {
           removeIf { it.key == ConfigKeys.ENABLE_AUTO_CONTEXT_COMPACT }
         }
-        val isGguf = model.name.endsWith(".gguf", ignoreCase = true) || model.downloadFileName.endsWith(".gguf", ignoreCase = true)
+        val isGguf = model.name.endsWith(".gguf", ignoreCase = true) || model.backendSpec.runtimeType.name == "GGUF"
         if (isGguf) {
           removeIf {
             it.key == ConfigKeys.ACCELERATOR ||
