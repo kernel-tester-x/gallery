@@ -186,7 +186,6 @@ fun ModelList(
   val context = LocalContext.current
   val isChatTask = task.id == BuiltInTaskId.LLM_CHAT
   val totalRamGb = remember(context) { GgufCatalog.getTotalRamGb(context) }
-  var ggufQuery by remember { mutableStateOf("") }
   var ggufSearching by remember { mutableStateOf(false) }
   var ggufSearchResults by remember { mutableStateOf<List<GgufPreset>?>(null) }
   var ggufError by remember { mutableStateOf<String?>(null) }
@@ -227,6 +226,19 @@ fun ModelList(
     val q = modelSearchQuery.trim()
     if (q.isEmpty()) models else models.filter { it.name.contains(q, ignoreCase = true) }
   }
+  val filteredDownloadedModels = remember(downloadedModels, modelSearchQuery) {
+    val q = modelSearchQuery.trim()
+    if (q.isEmpty()) downloadedModels else downloadedModels.filter { it.name.contains(q, ignoreCase = true) }
+  }
+  val filteredGgufPresets = remember(modelSearchQuery) {
+    val q = modelSearchQuery.trim()
+    if (q.isEmpty()) GgufCatalog.codingPresets
+    else GgufCatalog.codingPresets.filter {
+      it.title.contains(q, ignoreCase = true) ||
+        it.codingNote.contains(q, ignoreCase = true) ||
+        it.filename.contains(q, ignoreCase = true)
+    }
+  }
 
   Box(
     contentAlignment = Alignment.BottomEnd,
@@ -248,7 +260,7 @@ fun ModelList(
       }
 
       // Downloaded models section inside AI Chat model list.
-      if (downloadedModels.isNotEmpty()) {
+      if (filteredDownloadedModels.isNotEmpty()) {
         item(key = "downloadedModelsTitle") {
           Text(
             "Downloaded",
@@ -263,7 +275,7 @@ fun ModelList(
                 },
           )
         }
-        items(items = downloadedModels, key = { "dl_${it.name}" }) { model ->
+        items(items = filteredDownloadedModels, key = { "dl_${it.name}" }) { model ->
           ModelItem(
             model = model,
             task = task,
@@ -302,20 +314,48 @@ fun ModelList(
             Spacer(modifier = Modifier.width(8.dp))
             OutlinedTextField(
               value = modelSearchQuery,
-              onValueChange = { modelSearchQuery = it },
+              onValueChange = {
+                modelSearchQuery = it
+                if (it.isBlank()) {
+                  ggufSearchResults = null
+                  ggufError = null
+                }
+              },
               singleLine = true,
               shape = RoundedCornerShape(24.dp),
-              placeholder = { Text("Search", style = MaterialTheme.typography.bodySmall) },
+              placeholder = { Text("Search all models & HF", style = MaterialTheme.typography.bodySmall) },
               leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Search models") },
               trailingIcon = {
-                if (modelSearchQuery.isNotEmpty()) {
-                  IconButton(onClick = { modelSearchQuery = "" }) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  if (modelSearchQuery.isNotEmpty() || ggufSearchResults != null) {
+                    IconButton(onClick = { modelSearchQuery = ""; ggufSearchResults = null; ggufError = null }) {
+                      Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                    }
+                  }
+                  if (isChatTask && modelSearchQuery.trim().isNotEmpty()) {
+                    IconButton(
+                      enabled = !ggufSearching,
+                      onClick = {
+                        ggufSearching = true; ggufError = null
+                        scope.launch {
+                          runCatching { GgufCatalog.searchHuggingFaceGguf(modelSearchQuery.trim()) }
+                            .onSuccess { ggufSearchResults = it }
+                            .onFailure { ggufError = it.message ?: "Search failed" }
+                          ggufSearching = false
+                        }
+                      },
+                    ) {
+                      if (ggufSearching) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                      } else {
+                        Icon(Icons.Rounded.Search, contentDescription = "Search Hugging Face")
+                      }
+                    }
                   }
                 }
               },
               textStyle = MaterialTheme.typography.bodySmall,
-              modifier = Modifier.weight(1.2f),
+              modifier = Modifier.weight(1.4f),
             )
           }
         }
@@ -354,51 +394,17 @@ fun ModelList(
               style = MaterialTheme.typography.labelLarge,
               modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
-            OutlinedTextField(
-              value = ggufQuery,
-              onValueChange = { ggufQuery = it },
-              placeholder = { Text("Search Hugging Face GGUF (e.g. Qwen Coder)") },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-              trailingIcon = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                  if (ggufQuery.isNotEmpty() || ggufSearchResults != null) {
-                    IconButton(onClick = { ggufQuery = ""; ggufSearchResults = null; ggufError = null }) {
-                      Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                    }
-                  }
-                  IconButton(
-                    enabled = !ggufSearching,
-                    onClick = {
-                      ggufSearching = true; ggufError = null
-                      scope.launch {
-                        runCatching { GgufCatalog.searchHuggingFaceGguf(ggufQuery.trim()) }
-                          .onSuccess { ggufSearchResults = it }
-                          .onFailure { ggufError = it.message ?: "Search failed" }
-                        ggufSearching = false
-                      }
-                    },
-                  ) {
-                    if (ggufSearching) {
-                      CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    } else {
-                      Icon(Icons.Rounded.Search, contentDescription = "Search GGUF")
-                    }
-                  }
-                }
-              },
-            )
             if (ggufError != null) {
               Text(
                 ggufError.orEmpty(),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
               )
             }
           }
         }
-        val ggufItems = ggufSearchResults ?: GgufCatalog.codingPresets
+        val ggufItems = ggufSearchResults ?: filteredGgufPresets
         items(items = ggufItems, key = { "gguf_${it.id}_${ggufRefreshTick}" }) { preset ->
           val (fitText, fitColorHex) = GgufCatalog.compatibilityLabel(totalRamGb, preset)
           val progress = ggufDownloadProgress[preset.id]
@@ -408,9 +414,10 @@ fun ModelList(
           val registered = importedModels.any { it.name == preset.filename }
           Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
           ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -430,7 +437,11 @@ fun ModelList(
                   Text("Ready in Downloaded", style = MaterialTheme.typography.labelSmall)
                 }
               } else if (localFile != null) {
-                OutlinedButton(onClick = { registerGgufModel(localFile, preset); ggufRefreshTick++ }) {
+                OutlinedButton(
+                  onClick = { registerGgufModel(localFile, preset); ggufRefreshTick++ },
+                  shape = RoundedCornerShape(24.dp),
+                  modifier = Modifier.fillMaxWidth(),
+                ) {
                   Text("Add to Downloaded")
                 }
               } else {
@@ -450,7 +461,8 @@ fun ModelList(
                       }
                     }
                   },
-                  modifier = Modifier.padding(top = 4.dp),
+                  shape = RoundedCornerShape(24.dp),
+                  modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 ) {
                   Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                   Spacer(modifier = Modifier.size(6.dp))
