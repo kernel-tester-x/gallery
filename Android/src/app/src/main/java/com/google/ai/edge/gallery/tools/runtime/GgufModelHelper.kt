@@ -58,7 +58,7 @@ object GgufModelHelper : LlmModelHelper {
     appContext = context.applicationContext
     val modelFile = resolveModelFile(context, model) ?: return missingModelMessage(context, model)
     val ctxSize = model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = 4096)
-    onProgress("Starting local llama-server...")
+    // progress suppressed: Gallery treats non-empty onProgress here as init error
     val res = GgufServerEngine.startModel(
       context = context,
       modelFile = modelFile,
