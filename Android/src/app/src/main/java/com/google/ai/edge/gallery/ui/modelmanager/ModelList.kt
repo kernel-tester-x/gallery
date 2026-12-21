@@ -321,28 +321,6 @@ fun ModelList(
         }
       }
 
-      // Downloaded section for AI Chat.
-      if (isChatTask && downloadedModels.isNotEmpty()) {
-        item(key = "downloadedModelsTitle") {
-          Text(
-            "Downloaded",
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-          )
-        }
-        items(items = downloadedModels, key = { "dl_${it.name}" }) { model ->
-          ModelItem(
-            model = model,
-            task = task,
-            modelManagerViewModel = modelManagerViewModel,
-            onModelClicked = onModelClicked,
-            onBenchmarkClicked = onBenchmarkClicked,
-            isBenchmarkSupported = model.supportModelBenchmark,
-          )
-        }
-      }
-
       // Title for recommended models (Google defaults kept intact).
       if (!models.isEmpty()) {
         item(key = "recommendedModelsTitle") {
@@ -404,54 +382,6 @@ fun ModelList(
                 translationY = (CONTENT_ANIMATION_OFFSET * (1 - modelListProgress)).toPx()
               },
           )
-        }
-      }
-
-      // Live Hugging Face GGUF search results.
-      if (modelSearchQuery.trim().length >= 2) {
-        item(key = "hfGgufHeader") {
-          Text(
-            if (hfSearching) "Searching Hugging Face GGUF..." else "Hugging Face GGUF",
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 4.dp),
-          )
-        }
-        if (hfError != null) {
-          item(key = "hfGgufError") {
-            Text(
-              hfError.orEmpty(),
-              color = MaterialTheme.colorScheme.error,
-              style = MaterialTheme.typography.bodySmall,
-              modifier = Modifier.padding(horizontal = 16.dp),
-            )
-          }
-        }
-        items(items = hfGgufResults, key = { "hf_${it.first}" }) { (repoId, downloads) ->
-          Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier
-              .fillMaxWidth()
-              .clickable {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://huggingface.co/$repoId"))
-                runCatching { context.startActivity(intent) }
-              },
-          ) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-              Text(
-                repoId,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
-              Text(
-                "GGUF - $downloads downloads - Tap to open",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          }
         }
       }
 
