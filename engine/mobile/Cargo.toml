@@ -1,0 +1,22 @@
+[package]
+name = "gallery-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Rust core for Gallery Tools (UniFFI + JNA bridge)"
+
+[lib]
+name = "gallery_engine"
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+log = { workspace = true }
+# Exact version must match mobile/bindgen and Gradle JNA binding output
+uniffi = { workspace = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = { version = "0.15", default-features = false }

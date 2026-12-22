@@ -1,0 +1,4 @@
+[bindings.kotlin]
+package_name = "com.google.ai.edge.gallery.tools.rust"
+cdylib_name = "gallery_engine"
+android = true
