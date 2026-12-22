@@ -104,6 +104,8 @@ dependencies {
   implementation(libs.kotlin.reflect)
   implementation("org.apache.commons:commons-compress:1.27.1")
   implementation("com.github.luben:zstd-jni:1.5.7-12@aar")
+  // UniFFI Kotlin bindings call libgallery_engine.so through JNA (Apache-2.0)
+  implementation("net.java.dev.jna:jna:5.19.1@aar")
   implementation(libs.material.icon.extended)
   implementation(libs.androidx.work.runtime)
   implementation(libs.androidx.datastore)
