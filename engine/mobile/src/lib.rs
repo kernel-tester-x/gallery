@@ -140,20 +140,20 @@ pub fn parse_tool_call(text: String) -> Option<ToolCall> {
     })
 }
 
-/// Returns the byte index up to which streamed assistant text is safe to display
-/// without flashing partial `<tool>` or `<think>` tags.
+/// Returns the UTF-16 code-unit index up to which streamed assistant text is safe
+/// for Kotlin `String.substring(0, idx)` without flashing partial `<tool>` or `<think>` tags.
 #[uniffi::export]
 pub fn safe_visible_end(text: String) -> u32 {
     let markers = ["<tool>", "<think>", "<tool", "<think"];
-    let mut limit = text.len();
+    let mut byte_limit = text.len();
     for m in markers {
         if let Some(idx) = text.find(m) {
-            if idx < limit {
-                limit = idx;
+            if idx < byte_limit {
+                byte_limit = idx;
             }
         }
     }
-    limit as u32
+    text[..byte_limit].encode_utf16().count() as u32
 }
 
 /// Fast routing gate matching Gallery's v1 behavior: plain greetings go straight
@@ -231,5 +231,12 @@ mod tests {
             validate_workspace_path("/data/ws".to_string(), "uploads/hello.py".to_string()).unwrap(),
             "/data/ws/uploads/hello.py"
         );
+    }
+
+    #[test]
+    fn safe_visible_end_handles_utf16_emoji() {
+        // "Hi 🚀 " = 3 + 2 (UTF-16 surrogate pair) + 1 = 6 UTF-16 code units
+        let s = "Hi 🚀 <tool>{\"name\":\"run\"}</tool>".to_string();
+        assert_eq!(safe_visible_end(s), 6);
     }
 }
