@@ -19,6 +19,7 @@ package com.google.ai.edge.gallery.ui.common
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -69,6 +70,9 @@ import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.data.isForTestOnly
 import com.google.ai.edge.gallery.ui.common.tos.GemmaTermsOfUseDialog
 import com.google.ai.edge.gallery.ui.common.tos.TosViewModel
+import com.google.ai.edge.gallery.ui.glass.GlassTokens
+import com.google.ai.edge.gallery.ui.glass.glassChrome
+import com.google.ai.edge.gallery.ui.glass.glassPressBounce
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 
 private const val SYSTEM_RESERVED_MEMORY_IN_BYTES = 3 * (1L shl 30)
@@ -297,8 +301,10 @@ fun DownloadAndTryButton(
       if (!compact) {
         buttonModifier = buttonModifier.then(modifierWhenExpanded)
       }
+      val dlInteraction = remember { MutableInteractionSource() }
       Button(
-        modifier = buttonModifier,
+        modifier = buttonModifier.glassPressBounce(dlInteraction, enabled = buttonEnabled),
+        interactionSource = dlInteraction,
         colors =
           ButtonDefaults.buttonColors(
             containerColor =
@@ -374,10 +380,10 @@ fun DownloadAndTryButton(
       if (!compact) {
         downloadProgressModifier = downloadProgressModifier.fillMaxWidth()
       }
+      val glassPalette = GlassTokens.palette()
       downloadProgressModifier =
         downloadProgressModifier
-          .clip(CircleShape)
-          .background(MaterialTheme.colorScheme.surfaceContainer)
+          .glassChrome(shape = CircleShape, palette = glassPalette)
           .padding(horizontal = 8.dp)
           .height(42.dp)
       Row(modifier = downloadProgressModifier, verticalAlignment = Alignment.CenterVertically) {

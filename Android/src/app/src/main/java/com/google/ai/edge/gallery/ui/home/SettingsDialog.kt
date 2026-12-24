@@ -91,6 +91,9 @@ import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.modelmanager.checkAsrEngineSupport
 import com.google.ai.edge.gallery.ui.modelmanager.saveAsrEngineType
 import com.google.ai.edge.gallery.ui.theme.ThemeSettings
+import com.google.ai.edge.gallery.ui.glass.GlassTokens
+import com.google.ai.edge.gallery.ui.glass.glassChrome
+import com.google.ai.edge.gallery.ui.glass.glassPressBounce
 import com.google.ai.edge.gallery.ui.theme.labelSmallNarrow
 import java.time.Instant
 import java.time.ZoneId
@@ -126,15 +129,20 @@ fun SettingsDialog(
 
   Dialog(onDismissRequest = onDismissed) {
     val focusManager = LocalFocusManager.current
+    val dialogPalette = GlassTokens.palette()
+    val dialogShape = RoundedCornerShape(16.dp)
     Card(
       modifier =
-        Modifier.fillMaxWidth().clickable(
-          interactionSource = interactionSource,
-          indication = null, // Disable the ripple effect
-        ) {
-          focusManager.clearFocus()
-        },
-      shape = RoundedCornerShape(16.dp),
+        Modifier.fillMaxWidth()
+          .glassChrome(shape = dialogShape, palette = dialogPalette, borderWidth = 0.9.dp)
+          .clickable(
+            interactionSource = interactionSource,
+            indication = null, // Disable the ripple effect
+          ) {
+            focusManager.clearFocus()
+          },
+      shape = dialogShape,
+      colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
     ) {
       Column(
         modifier = Modifier.padding(20.dp),
@@ -317,12 +325,15 @@ fun SettingsDialog(
               )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+              val clearInteraction = remember { MutableInteractionSource() }
               OutlinedButton(
                 onClick = {
                   modelManagerViewModel.clearAccessToken()
                   hfToken = null
                 },
                 enabled = curHfToken != null,
+                interactionSource = clearInteraction,
+                modifier = Modifier.glassPressBounce(clearInteraction, enabled = curHfToken != null),
               ) {
                 Text("Clear")
               }
@@ -464,7 +475,12 @@ fun SettingsDialog(
           horizontalArrangement = Arrangement.End,
         ) {
           // Close button
-          Button(onClick = { onDismissed() }) { Text(stringResource(R.string.close)) }
+          val closeInteraction = remember { MutableInteractionSource() }
+          Button(
+            onClick = { onDismissed() },
+            interactionSource = closeInteraction,
+            modifier = Modifier.glassPressBounce(closeInteraction),
+          ) { Text(stringResource(R.string.close)) }
         }
       }
     }
