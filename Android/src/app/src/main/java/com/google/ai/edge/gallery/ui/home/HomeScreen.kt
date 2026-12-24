@@ -16,9 +16,6 @@
 
 package com.google.ai.edge.gallery.ui.home
 
-// import androidx.compose.ui.tooling.preview.Preview
-// import com.google.ai.edge.gallery.ui.theme.GalleryTheme
-// import com.google.ai.edge.gallery.ui.preview.PreviewModelManagerViewModel
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -31,12 +28,14 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,14 +58,10 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -131,6 +126,9 @@ import com.google.ai.edge.gallery.ui.common.buildTrackableUrlAnnotatedString
 import com.google.ai.edge.gallery.ui.common.rememberDelayedAnimationProgress
 import com.google.ai.edge.gallery.ui.common.tos.AppTosDialog
 import com.google.ai.edge.gallery.ui.common.tos.TosViewModel
+import com.google.ai.edge.gallery.ui.glass.GlassTokens
+import com.google.ai.edge.gallery.ui.glass.glassChrome
+import com.google.ai.edge.gallery.ui.glass.glassPressBounce
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.theme.customColors
 import kotlinx.coroutines.delay
@@ -150,7 +148,6 @@ private const val TASK_CARD_ANIMATION_DURATION = 600
 private const val CONTENT_COMPOSABLES_ANIMATION_DURATION = 1200
 private const val CONTENT_COMPOSABLES_OFFSET_Y = 16
 
-/** Navigation destination data */
 private object HomeScreenDestination {
   @StringRes val titleRes = R.string.app_name
 }
@@ -174,7 +171,6 @@ fun HomeScreen(
   var showTosDialog by remember { mutableStateOf(!tosViewModel.getIsTosAccepted()) }
   val scope = rememberCoroutineScope()
   val context = LocalContext.current
-  val isDevBuild = context.packageName.endsWith(".dev")
 
   val tasks = uiState.tasks
 
@@ -187,20 +183,13 @@ fun HomeScreen(
         .sortedWith { a, b ->
           val indexA = PREDEFINED_CATEGORY_ORDER.indexOf(a)
           val indexB = PREDEFINED_CATEGORY_ORDER.indexOf(b)
-          // Check if both categories are in the predefined order
           if (indexA != -1 && indexB != -1) {
             indexA.compareTo(indexB)
-          }
-          // Check if only category 'a' is in the predefined order
-          else if (indexA != -1) {
+          } else if (indexA != -1) {
             -1
-          }
-          // Check if only category 'b' is in the predefined order
-          else if (indexB != -1) {
+          } else if (indexB != -1) {
             1
-          }
-          // If neither is in the predefined order, sort by label
-          else {
+          } else {
             val ca = categoryMap[a]!!
             val cb = categoryMap[b]!!
             val caLabel = getCategoryLabel(context = context, category = ca)
@@ -211,32 +200,19 @@ fun HomeScreen(
         .map { categoryMap[it]!! }
     }
 
-  // Show home screen content when TOS has been accepted.
   if (!showTosDialog) {
-    // The code below manages the display of the model allowlist loading indicator with a debounced
-    // delay. It ensures that a progress indicator is only shown if the loading operation
-    // (represented by `uiState.loadingModelAllowlist`) takes longer than 200 milliseconds.
-    // If the loading completes within 200ms, the indicator is never shown,
-    // preventing a "flicker" and improving the perceived responsiveness of the UI.
-    // The `loadingModelAllowlistDelayed` state is used to control the actual
-    // visibility of the indicator based on this debounced logic.
     var loadingModelAllowlistDelayed by remember { mutableStateOf(false) }
-    // This effect runs whenever uiState.loadingModelAllowlist changes
     LaunchedEffect(uiState.loadingModelAllowlist) {
       if (uiState.loadingModelAllowlist) {
-        // If loading starts, wait for 200ms
         delay(200)
-        // After 200ms, check if loadingModelAllowlist is still true
         if (uiState.loadingModelAllowlist) {
           loadingModelAllowlistDelayed = true
         }
       } else {
-        // If loading finishes, immediately hide the indicator
         loadingModelAllowlistDelayed = false
       }
     }
 
-    // Label and spinner to show when in the process of loading model allowlist.
     if (loadingModelAllowlistDelayed) {
       Row(
         modifier = Modifier.fillMaxSize(),
@@ -254,17 +230,11 @@ fun HomeScreen(
         )
       }
     }
-    // Main UI when allowlist is done loading.
     if (!loadingModelAllowlistDelayed && !uiState.loadingModelAllowlist) {
       val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
       val requestPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-          isGranted: Boolean ->
-          if (isGranted) {
-            // FCM SDK (and your app) can post notifications.
-          }
-        }
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
 
       LaunchedEffect(Unit) {
         delay(2000)
@@ -278,13 +248,20 @@ fun HomeScreen(
         }
       }
 
-      // Close the menu when back button is pressed.
       BackHandler(drawerState.isOpen) { scope.launch { drawerState.close() } }
 
       ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-          ModalDrawerSheet {
+          val drawerPalette = GlassTokens.palette()
+          ModalDrawerSheet(
+            drawerContainerColor = Color.Transparent,
+            modifier = Modifier.glassChrome(
+              shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+              palette = drawerPalette,
+              borderWidth = 1.dp,
+            ),
+          ) {
             Column(modifier = Modifier.padding(16.dp)) {
               Row(modifier = Modifier.fillMaxWidth()) {
                 SquareDrawerItem(
@@ -362,9 +339,6 @@ fun HomeScreen(
         Scaffold(
           containerColor = MaterialTheme.colorScheme.background,
           topBar = {
-            // Top bar animation:
-            //
-            // Fade in and move down at the same time.
             val progress =
               if (!enableAnimation) 1f
               else
@@ -393,12 +367,10 @@ fun HomeScreen(
             }
           },
         ) { innerPadding ->
-          // Outer box for coloring the background edge to edge.
           Box(
             contentAlignment = Alignment.TopCenter,
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
           ) {
-            // Inner box to hold content.
             Box(
               contentAlignment = Alignment.TopCenter,
               modifier =
@@ -406,7 +378,6 @@ fun HomeScreen(
                   .padding(top = innerPadding.calculateTopPadding())
                   .verticalScroll(rememberScrollState()),
             ) {
-              // Background star at top.
               val progress =
                 if (!enableAnimation) {
                   1f
@@ -441,7 +412,6 @@ fun HomeScreen(
                 var selectedCategoryIndex by remember { mutableIntStateOf(0) }
                 val featuredDecisionLabTask = tasks.find { it.id == BuiltInTaskId.DECISION_LAB }
 
-                // App title and intro text.
                 Column(
                   modifier =
                     Modifier.padding(horizontal = 24.dp)
@@ -465,10 +435,6 @@ fun HomeScreen(
                   }
                 }
 
-                // Tab header for categories.
-                //
-                // synchronizes the `pagerState` and the `selectedCategoryIndex` to ensure that
-                //  both the tab header and the task list always show the correct category and page.
                 val pagerState = rememberPagerState(pageCount = { sortedCategories.size })
                 LaunchedEffect(pagerState.settledPage) {
                   selectedCategoryIndex = pagerState.settledPage
@@ -485,8 +451,6 @@ fun HomeScreen(
                   )
                 }
 
-                // Task list in a horizontal pager. Each page shows the list of tasks for the
-                // category.
                 TaskList(
                   pagerState = pagerState,
                   sortedCategories = sortedCategories,
@@ -500,7 +464,6 @@ fun HomeScreen(
               }
             }
 
-            // Gradient overlay at the bottom.
             Box(
               modifier =
                 Modifier.fillMaxWidth()
@@ -518,7 +481,6 @@ fun HomeScreen(
     }
   }
 
-  // Show TOS dialog for users to accept.
   if (showTosDialog) {
     AppTosDialog(
       onTosAccepted = {
@@ -528,7 +490,6 @@ fun HomeScreen(
     )
   }
 
-  // Settings dialog.
   if (showSettingsDialog) {
     SettingsDialog(
       curThemeOverride = modelManagerViewModel.readThemeOverride(),
@@ -592,10 +553,6 @@ private fun AppTitle(enableAnimation: Boolean) {
 @Composable
 private fun IntroText(enableAnimation: Boolean) {
   val litertUrl = "https://huggingface.co/litert-community"
-
-  // Intro text animation:
-  //
-  // fade in + slide up.
   val progress =
     if (!enableAnimation) {
       1f
@@ -643,7 +600,6 @@ private fun FeaturedIntroText(
   @DrawableRes iconRes: Int? = R.drawable.gemma_logo,
   enableAnimation: Boolean,
 ) {
-  // fade in + slide up.
   val progress =
     if (!enableAnimation) {
       1f
@@ -741,14 +697,9 @@ private fun CategoryTabHeader(
               role = Role.Tab,
               onClick = {
                 onCategorySelected(index)
-
-                // Scroll to clicked item when the item is not fully inside view.
                 scope.launch {
                   val visibleItems = listState.layoutInfo.visibleItemsInfo
-                  val targetItem = visibleItems.find {
-                    // +1 because the first item is the item keyed at spacer_start.
-                    it.index == index + 1
-                  }
+                  val targetItem = visibleItems.find { it.index == index + 1 }
                   if (
                     targetItem == null ||
                       targetItem.offset < 0 ||
@@ -784,10 +735,6 @@ private fun TaskList(
   enableAnimation: Boolean,
   navigateToTaskScreen: (Task) -> Unit,
 ) {
-  // Model list animation:
-  //
-  // 1.  Slide Up: The entire column of task cards translates upwards,
-  // 2.  Fade in one by one: The task card fade in one by one. See TaskCard for details.
   val progress =
     if (!enableAnimation) {
       1f
@@ -799,11 +746,8 @@ private fun TaskList(
       )
     }
 
-  // Tracks when the initial animation is done.
-  //
   var initialAnimationDone by remember { mutableStateOf(false) }
   LaunchedEffect(Unit) {
-    // Use 5 iterations to make sure all visible task cards are animated.
     delay(((TASK_CARD_ANIMATION_DURATION + TASK_CARD_ANIMATION_DELAY_OFFSET) * 5).toLong())
     initialAnimationDone = true
   }
@@ -865,7 +809,6 @@ private fun TaskList(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-          // First item in the row
           TaskCard(
             task = tasks[i],
             index = i,
@@ -876,7 +819,6 @@ private fun TaskList(
             square = true,
           )
 
-          // Second item in the row, if it exists
           if (i + 1 < tasks.size) {
             TaskCard(
               task = tasks[i + 1],
@@ -888,7 +830,6 @@ private fun TaskList(
               square = true,
             )
           } else {
-            // Add a spacer to fill the remaining space if there's only one item in the last row
             Spacer(modifier = Modifier.weight(1f))
           }
         }
@@ -907,8 +848,6 @@ private fun TaskCard(
   description: String = "",
   square: Boolean = false,
 ) {
-  // Observes the model count and updates the model count label with a fade-in/fade-out animation
-  // whenever the count changes.
   val modelCount by remember {
     derivedStateOf {
       val trigger = task.updateTrigger.value
@@ -935,11 +874,6 @@ private fun TaskCard(
     }
   }
 
-  // Task card animation:
-  //
-  // This animation makes the task cards appear with a delayed fade-in effect. Each card will become
-  // visible sequentially, starting after an initial delay and then with an additional offset for
-  // subsequent cards.
   val progress =
     if (animate)
       rememberDelayedAnimationProgress(
@@ -952,17 +886,21 @@ private fun TaskCard(
   val descText = if (description.isNotEmpty()) description else task.shortDescription
   val baseCbTask = stringResource(R.string.cd_task_card, task.label, task.models.size)
   val cbTask = if (descText.isNotEmpty()) "$baseCbTask, $descText" else baseCbTask
-  Card(
+  val cardPalette = GlassTokens.palette()
+  val cardShape = RoundedCornerShape(24.dp)
+  val cardInteraction = remember { MutableInteractionSource() }
+  val sizedModifier = if (square) modifier.aspectRatio(0.95f) else modifier
+  Box(
     modifier =
-      modifier
-        .clip(RoundedCornerShape(24.dp))
-        .clickable(onClick = onClick)
+      sizedModifier
         .graphicsLayer { alpha = progress }
+        .glassPressBounce(cardInteraction, pressedScale = 0.96f)
+        .glassChrome(shape = cardShape, palette = cardPalette, borderWidth = 1.dp)
+        .clickable(interactionSource = cardInteraction, indication = null, onClick = onClick)
         .semantics(mergeDescendants = true) {
           contentDescription = cbTask
           role = Role.Button
         },
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
   ) {
     if (square) {
       Column(
@@ -976,8 +914,6 @@ private fun TaskCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
           )
-          // Reserve two lines for the label so all grid tiles share the same height, even when a
-          // long label (e.g. "Instant Media Search") wraps.
           Text(
             task.label,
             color = MaterialTheme.colorScheme.onSurface,
@@ -1002,10 +938,7 @@ private fun TaskCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        // Icon.
         TaskIcon(task = task, width = 40.dp)
-
-        // Title and description.
         Column(modifier = Modifier.weight(1f).padding(start = 16.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
