@@ -2,6 +2,7 @@ package com.google.ai.edge.gallery.tools.agent
 
 import android.content.Context
 import com.google.ai.edge.gallery.tools.runtime.SandboxRuntime
+import com.google.ai.edge.gallery.tools.rust.RustEngineBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -169,16 +170,8 @@ Rules:
     Result.success(finalReply.toString())
   }
 
-  /** Stop streaming before `<tool>` or a partial prefix of `<tool>`. */
-  internal fun safeVisibleEnd(text: String): Int {
-    val tag = "<tool>"
-    val cut = text.indexOf(tag)
-    if (cut >= 0) return cut
-    for (k in minOf(tag.length - 1, text.length) downTo 1) {
-      if (text.endsWith(tag.substring(0, k))) return text.length - k
-    }
-    return text.length
-  }
+  /** Stop streaming before `<tool>`, `<think>`, or a partial prefix of `<tool>`. */
+  internal fun safeVisibleEnd(text: String): Int = RustEngineBridge.safeVisibleEnd(text)
 
   /** Merge consecutive same-role messages so strict chat templates never reject payloads. */
   internal fun buildAlternatingMessages(raw: List<Pair<String, String>>): JSONArray {

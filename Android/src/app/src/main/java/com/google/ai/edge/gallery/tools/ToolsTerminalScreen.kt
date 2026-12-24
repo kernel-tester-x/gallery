@@ -8,16 +8,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +23,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,11 +37,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.tools.runtime.SandboxRuntime
+import com.google.ai.edge.gallery.tools.rust.RustEngineBridge
+import com.google.ai.edge.gallery.ui.glass.GlassToolHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsTerminalScreen(onBack: () -> Unit) {
   val context = LocalContext.current
@@ -60,10 +58,12 @@ fun ToolsTerminalScreen(onBack: () -> Unit) {
     scope.launch {
       val report = withContext(Dispatchers.IO) {
         val r = SandboxRuntime.probe(context)
+        val rustStatus = if (RustEngineBridge.isNativeLoaded) "LOADED (libgallery_engine.so)" else "KOTLIN FALLBACK"
         buildString {
           appendLine("=== Sandbox Runtime Probe ===")
           appendLine("arm64Supported: ${r.arm64Supported}")
           appendLine("targetSdk: ${r.targetSdk}")
+          appendLine("rustEngine: $rustStatus")
           appendLine("nativeDir: ${r.nativeDir}")
           r.binaries.forEach { (name, ok) ->
             appendLine("  $name: ${if (ok) "OK (exec)" else "MISSING / NOT EXEC"}")
@@ -99,29 +99,17 @@ fun ToolsTerminalScreen(onBack: () -> Unit) {
 
   Scaffold(
     topBar = {
-      TopAppBar(
-        title = { Text("Terminal") },
-        navigationIcon = {
-          IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-          }
+      GlassToolHeader(
+        title = "Terminal",
+        subtitle = if (running) "Running..." else "PRoot shell",
+        onBackClick = onBack,
+        trailingActionLabel = if (running) "Stop" else "Re-check",
+        onTrailingActionClick = {
+          if (running) SandboxRuntime.interruptActive() else runProbe()
         },
-        actions = {
-          if (running) {
-            IconButton(onClick = { SandboxRuntime.interruptActive() }) {
-              Icon(Icons.Rounded.Stop, contentDescription = "Ctrl+C")
-            }
-          }
-          Button(
-            onClick = { runProbe() },
-            enabled = !running,
-            modifier = Modifier.padding(end = 8.dp),
-          ) {
-            Text("Re-check")
-          }
-        },
+        modifier = Modifier.statusBarsPadding(),
       )
-    }
+    },
   ) { innerPadding ->
     Column(
       modifier = Modifier
@@ -132,7 +120,7 @@ fun ToolsTerminalScreen(onBack: () -> Unit) {
       Surface(
         modifier = Modifier.weight(1f).fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(20.dp),
       ) {
         Text(
           text = logText,

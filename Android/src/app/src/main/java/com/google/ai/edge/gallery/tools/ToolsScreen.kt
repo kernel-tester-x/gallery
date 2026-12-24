@@ -2,32 +2,32 @@ package com.google.ai.edge.gallery.tools
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -41,6 +41,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.tools.runtime.SandboxBundleInstaller
 import com.google.ai.edge.gallery.tools.runtime.SandboxToolState
+import com.google.ai.edge.gallery.ui.glass.FloatingGlassBar
+import com.google.ai.edge.gallery.ui.glass.GlassPillButton
+import com.google.ai.edge.gallery.ui.glass.GlassTokens
+import com.google.ai.edge.gallery.ui.glass.GlassToolHeader
 import kotlinx.coroutines.launch
 
 private data class ToolStack(
@@ -57,7 +61,6 @@ private val TOOL_STACKS = listOf(
   ToolStack("php", "PHP", "php-cli, common extensions, Composer"),
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsScreen(
   onBack: () -> Unit,
@@ -65,6 +68,7 @@ fun ToolsScreen(
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  val palette = GlassTokens.palette()
   var installed by remember { mutableStateOf(SandboxToolState.readInstalled(context)) }
   var installingId by remember { mutableStateOf<String?>(null) }
   var statusText by remember { mutableStateOf<String?>(null) }
@@ -73,25 +77,39 @@ fun ToolsScreen(
 
   Scaffold(
     topBar = {
-      TopAppBar(
-        title = { Text("Tools") },
-        navigationIcon = {
-          IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-          }
-        },
+      GlassToolHeader(
+        title = "Tools",
+        subtitle = if (rootfsReady) "Ubuntu runtime ready" else "On-device PRoot runtimes",
+        onBackClick = onBack,
+        modifier = Modifier.statusBarsPadding(),
       )
     },
     bottomBar = {
-      Button(
-        onClick = onOpenTerminal,
+      FloatingGlassBar(
         modifier = Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 12.dp),
+          .navigationBarsPadding()
+          .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        palette = palette,
       ) {
-        Icon(Icons.Rounded.Terminal, contentDescription = null)
-        Spacer(modifier = Modifier.width(8.dp))
-        Text("Terminal")
+        Icon(
+          Icons.Rounded.Terminal,
+          contentDescription = null,
+          tint = palette.ink,
+          modifier = Modifier.padding(start = 6.dp),
+        )
+        Text(
+          text = if (rootfsReady) "PRoot Shell Ready" else "Open Terminal Probe",
+          style = MaterialTheme.typography.bodyMedium,
+          color = palette.inkSoft,
+          modifier = Modifier.weight(1f),
+        )
+        GlassPillButton(
+          label = "Terminal",
+          onClick = onOpenTerminal,
+          accent = palette.accentSky,
+        )
       }
     },
   ) { innerPadding ->
@@ -101,43 +119,39 @@ fun ToolsScreen(
         .padding(innerPadding)
         .padding(horizontal = 16.dp),
     ) {
-      Text(
-        text = if (rootfsReady) {
-          "Ubuntu runtime ready inside PRoot"
-        } else {
-          "Tap + Add on Web or any tool to download the Ubuntu runtime"
-        },
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(vertical = 8.dp),
-      )
       if (statusText != null) {
         Text(
           text = statusText.orEmpty(),
           style = MaterialTheme.typography.bodySmall,
           color = if (installingId != null) {
-            MaterialTheme.colorScheme.primary
+            palette.accentSky
           } else {
             MaterialTheme.colorScheme.error
           },
+          modifier = Modifier.padding(top = 4.dp),
         )
         if (installingId != null) {
-          Spacer(modifier = Modifier.height(4.dp))
+          Spacer(modifier = Modifier.height(6.dp))
           LinearProgressIndicator(
             progress = { progress },
             modifier = Modifier.fillMaxWidth(),
           )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
       }
       LazyColumn(
         verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
         modifier = Modifier.weight(1f),
       ) {
         items(TOOL_STACKS, key = { it.id }) { stack ->
           val isInstalled = (stack.id == "web" && rootfsReady) || (stack.id != "web" && stack.id in installed)
           val isInstalling = installingId == stack.id
-          Card(modifier = Modifier.fillMaxWidth()) {
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = palette.solidContentCard),
+          ) {
             Row(
               modifier = Modifier
                 .fillMaxWidth()
@@ -147,16 +161,20 @@ fun ToolsScreen(
               Icon(
                 Icons.Rounded.Code,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = palette.accentSky,
               )
               Spacer(modifier = Modifier.width(12.dp))
               Column(modifier = Modifier.weight(1f)) {
-                Text(stack.title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                  stack.title,
+                  style = MaterialTheme.typography.titleMedium,
+                  color = palette.ink,
+                )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                   stack.subtitle,
                   style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  color = palette.inkSoft,
                 )
               }
               Spacer(modifier = Modifier.width(8.dp))
@@ -164,7 +182,7 @@ fun ToolsScreen(
                 Icon(
                   Icons.Rounded.CheckCircle,
                   contentDescription = "Installed",
-                  tint = MaterialTheme.colorScheme.primary,
+                  tint = palette.accentSky,
                 )
               } else {
                 FilledTonalButton(

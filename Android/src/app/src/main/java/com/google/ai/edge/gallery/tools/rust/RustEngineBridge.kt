@@ -30,20 +30,33 @@ object RustEngineBridge {
     val lower = prompt.trim().lowercase()
     if (lower.isEmpty() || lower.length < 4) return false
     val keywords = listOf(
-      "create ", "write ", "edit ", "run ", "execute ", "build ", "compile ",
-      "fix ", "debug ", "refactor ", "install ", "script", "file ", "code ",
-      ".py", ".js", ".ts", ".rs", ".kt", ".java", ".cpp", ".php", ".sh",
-      "terminal", "shell", "command", "uploads/",
+      "create ", "write file", "edit ", "modify ", "delete file", "list files",
+      "read file", "run ", "execute ", "terminal", "shell", "command",
+      "python", "node ", "npm ", "php ", "gcc", "clang", "script",
+      ".py", ".js", ".ts", ".rs", ".kt", ".java", ".c", ".cpp", ".php",
+      ".html", ".json", ".zip", "uploads/",
     )
     return keywords.any { lower.contains(it) }
   }
 
+  /**
+   * Returns a UTF-16 code-unit index safe for Kotlin `String.substring`,
+   * stopping before `<tool>`, `<think>`, or any partial prefix of `<tool>`.
+   */
   fun safeVisibleEnd(text: String): Int {
-    val markers = listOf("<tool>", "<think>", "<tool", "<think")
+    val markers = listOf("<tool>", "<think>")
     var limit = text.length
     for (marker in markers) {
       val idx = text.indexOf(marker)
       if (idx in 0 until limit) limit = idx
+    }
+    val toolTag = "<tool>"
+    for (k in minOf(toolTag.length - 1, text.length) downTo 1) {
+      if (text.endsWith(toolTag.substring(0, k))) {
+        val candidate = text.length - k
+        if (candidate < limit) limit = candidate
+        break
+      }
     }
     return limit
   }

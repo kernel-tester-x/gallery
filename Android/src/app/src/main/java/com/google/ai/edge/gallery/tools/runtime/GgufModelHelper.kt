@@ -9,6 +9,7 @@ import com.google.ai.edge.gallery.runtime.CleanUpListener
 import com.google.ai.edge.gallery.runtime.LlmModelHelper
 import com.google.ai.edge.gallery.runtime.ResultListener
 import com.google.ai.edge.gallery.tools.agent.SandboxAgentEngine
+import com.google.ai.edge.gallery.tools.rust.RustEngineBridge
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.ToolProvider
@@ -154,15 +155,7 @@ object GgufModelHelper : LlmModelHelper {
     onDone()
   }
 
-  private fun isCodingTaskPrompt(input: String): Boolean {
-    val lower = input.lowercase()
-    return listOf(
-      "create ", "write file", "edit ", "modify ", "delete file", "list files",
-      "read file", "run ", "execute ", "terminal", "shell", "command",
-      "python", "node ", "npm ", "php ", "gcc", "clang", "script",
-      ".py", ".js", ".ts", ".kt", ".java", ".c", ".cpp", ".php", ".html", ".json", ".zip", "uploads/",
-    ).any { lower.contains(it) }
-  }
+  private fun isCodingTaskPrompt(input: String): Boolean = RustEngineBridge.isCodingTaskPrompt(input)
 
   private fun buildMessages(userInput: String): JSONArray {
     val msgs = JSONArray()
