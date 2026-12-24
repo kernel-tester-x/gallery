@@ -5,19 +5,20 @@ import android.util.Log
 /**
  * Safe facade over the UniFFI-generated Rust library (`libgallery_engine.so`).
  *
- * When `libgallery_engine.so` is compiled and packaged via CargoNdkBuild + UniffiBindgen
- * (see `docs/gradle_patch_instructions.md`), set [USE_NATIVE_ENGINE] = true to delegate parsing,
- * routing, and workspace path checks directly to Rust. Until then, the pure-Kotlin fallback
- * keeps `gallery-tools` CI green with zero breakage.
+ * `USE_NATIVE_ENGINE` is enabled on `v2-rust-glass` now that CI packages
+ * `lib/arm64-v8a/libgallery_engine.so` (16 KB aligned) and generates the UniFFI
+ * Kotlin bindings. Pure-Kotlin fallbacks remain intact so non-arm64 devices or
+ * failed loads never crash the app.
  */
 object RustEngineBridge {
   private const val TAG = "RustEngineBridge"
-  private const val USE_NATIVE_ENGINE = false
+  private const val USE_NATIVE_ENGINE = true
 
   val isNativeLoaded: Boolean by lazy {
     if (!USE_NATIVE_ENGINE) return@lazy false
     try {
       System.loadLibrary("gallery_engine")
+      Log.i(TAG, "Native libgallery_engine.so loaded")
       true
     } catch (t: Throwable) {
       Log.w(TAG, "Native libgallery_engine.so unavailable, using Kotlin fallback", t)
@@ -30,7 +31,7 @@ object RustEngineBridge {
     if (lower.isEmpty() || lower.length < 4) return false
     val keywords = listOf(
       "create ", "write ", "edit ", "run ", "execute ", "build ", "compile ",
-      "fix ", "debug ", "refactor ", "install ", "script", "file ",
+      "fix ", "debug ", "refactor ", "install ", "script", "file ", "code ",
       ".py", ".js", ".ts", ".rs", ".kt", ".java", ".cpp", ".php", ".sh",
       "terminal", "shell", "command", "uploads/",
     )
