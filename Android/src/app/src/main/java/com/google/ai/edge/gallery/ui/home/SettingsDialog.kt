@@ -87,13 +87,14 @@ import com.google.ai.edge.gallery.proto.Theme
 import com.google.ai.edge.gallery.services.asr.AsrEngineType
 import com.google.ai.edge.gallery.ui.common.ClickableLink
 import com.google.ai.edge.gallery.ui.common.tos.AppTosDialog
+import com.google.ai.edge.gallery.ui.glass.GlassPillButton
+import com.google.ai.edge.gallery.ui.glass.GlassTokens
+import com.google.ai.edge.gallery.ui.glass.glassChrome
+import com.google.ai.edge.gallery.ui.glass.glassPressBounce
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.modelmanager.checkAsrEngineSupport
 import com.google.ai.edge.gallery.ui.modelmanager.saveAsrEngineType
 import com.google.ai.edge.gallery.ui.theme.ThemeSettings
-import com.google.ai.edge.gallery.ui.glass.GlassTokens
-import com.google.ai.edge.gallery.ui.glass.glassChrome
-import com.google.ai.edge.gallery.ui.glass.glassPressBounce
 import com.google.ai.edge.gallery.ui.theme.labelSmallNarrow
 import java.time.Instant
 import java.time.ZoneId
@@ -130,14 +131,14 @@ fun SettingsDialog(
   Dialog(onDismissRequest = onDismissed) {
     val focusManager = LocalFocusManager.current
     val dialogPalette = GlassTokens.palette()
-    val dialogShape = RoundedCornerShape(16.dp)
+    val dialogShape = RoundedCornerShape(24.dp)
     Card(
       modifier =
         Modifier.fillMaxWidth()
-          .glassChrome(shape = dialogShape, palette = dialogPalette, borderWidth = 0.9.dp)
+          .glassChrome(shape = dialogShape, palette = dialogPalette, borderWidth = 1.dp)
           .clickable(
             interactionSource = interactionSource,
-            indication = null, // Disable the ripple effect
+            indication = null,
           ) {
             focusManager.clearFocus()
           },
@@ -148,14 +149,12 @@ fun SettingsDialog(
         modifier = Modifier.padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
-        // Dialog title and subtitle.
         Column {
           Text(
             stringResource(R.string.drawer_settings_label),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(bottom = 8.dp),
           )
-          // Subtitle.
           Text(
             "App version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             style = labelSmallNarrow,
@@ -169,7 +168,6 @@ fun SettingsDialog(
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
           val context = LocalContext.current
-          // Theme switcher.
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
               stringResource(R.string.theme_title),
@@ -182,18 +180,8 @@ fun SettingsDialog(
                     SegmentedButtonDefaults.itemShape(index = index, count = THEME_OPTIONS.size),
                   onCheckedChange = {
                     selectedTheme = theme
-
-                    // Update theme settings.
-                    // This will update app's theme.
                     ThemeSettings.themeOverride.value = theme
-
-                    // Save to data store.
                     modelManagerViewModel.saveThemeOverride(theme)
-
-                    // Update ui mode.
-                    //
-                    // This is necessary to make other Activities launched from MainActivity to have
-                    // the correct theme.
                     val uiModeManager =
                       context.applicationContext.getSystemService(Context.UI_MODE_SERVICE)
                         as UiModeManager
@@ -226,7 +214,6 @@ fun SettingsDialog(
             modelManagerViewModel.selectedAsrEngineType.collectAsStateWithLifecycle()
           val supportedAsrEngines by
             modelManagerViewModel.supportedAsrEngines.collectAsStateWithLifecycle()
-          // Speech Recognition Engine switcher.
           Column(
             modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -240,7 +227,6 @@ fun SettingsDialog(
               verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
               for (engineType in AsrEngineType.entries) {
-                // Only engines whose model is ready can be selected.
                 val isSupported = engineType in supportedAsrEngines
                 AsrEngineOptionRow(
                   title = stringResource(asrEngineLabelResId(engineType)),
@@ -262,35 +248,34 @@ fun SettingsDialog(
             }
           }
 
-            Row(
-              modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.SpaceBetween,
+          Row(
+            modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Column(
+              modifier = Modifier.weight(1f).padding(end = 16.dp),
+              verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-              Column(
-                modifier = Modifier.weight(1f).padding(end = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-              ) {
-                Text(
-                  stringResource(R.string.settings_dialog_firebase_analytics_title),
-                  style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                )
-                Text(
-                  stringResource(R.string.settings_dialog_firebase_analytics_description),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-              Switch(
-                checked = selectedFirebaseAnalytics,
-                onCheckedChange = { checked ->
-                  selectedFirebaseAnalytics = checked
-                  modelManagerViewModel.saveFirebaseAnalytics(checked)
-                },
+              Text(
+                stringResource(R.string.settings_dialog_firebase_analytics_title),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+              )
+              Text(
+                stringResource(R.string.settings_dialog_firebase_analytics_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
+            Switch(
+              checked = selectedFirebaseAnalytics,
+              onCheckedChange = { checked ->
+                selectedFirebaseAnalytics = checked
+                modelManagerViewModel.saveFirebaseAnalytics(checked)
+              },
+            )
+          }
 
-          // HF Token management.
           Column(
             modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -299,7 +284,6 @@ fun SettingsDialog(
               "HuggingFace access token",
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
-            // Show the start of the token.
             val curHfToken = hfToken
             if (curHfToken != null && curHfToken.accessToken.isNotEmpty()) {
               Text(
@@ -401,7 +385,6 @@ fun SettingsDialog(
             }
           }
 
-          // Third party licenses.
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
               stringResource(R.string.third_party_libraries),
@@ -445,7 +428,6 @@ fun SettingsDialog(
             }
           }
 
-          // Tos
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
               stringResource(R.string.settings_dialog_tos_title),
@@ -469,18 +451,15 @@ fun SettingsDialog(
           }
         }
 
-        // Button row.
         Row(
           modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
           horizontalArrangement = Arrangement.End,
         ) {
-          // Close button
-          val closeInteraction = remember { MutableInteractionSource() }
-          Button(
+          GlassPillButton(
+            label = stringResource(R.string.close),
             onClick = { onDismissed() },
-            interactionSource = closeInteraction,
-            modifier = Modifier.glassPressBounce(closeInteraction),
-          ) { Text(stringResource(R.string.close)) }
+            accent = dialogPalette.accentSky,
+          )
         }
       }
     }
