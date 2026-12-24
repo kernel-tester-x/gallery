@@ -74,6 +74,7 @@ import com.google.ai.edge.gallery.data.ModelUtils
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.data.convertValueToTargetType
 import com.google.ai.edge.gallery.firebaseAnalytics
+import com.google.ai.edge.gallery.ui.glass.GlassTokens
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.modelmanager.buildAudioTabUiState
 import com.google.ai.edge.gallery.ui.modelmanager.createAudioTabActions
@@ -151,8 +152,15 @@ fun ModelPageAppBar(
       )
     }
 
+  val glassPalette = GlassTokens.palette()
   CenterAlignedTopAppBar(
     expandedHeight = expandedHeight,
+    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+      containerColor = glassPalette.fillTop.copy(alpha = 0.88f),
+      titleContentColor = glassPalette.ink,
+      navigationIconContentColor = glassPalette.ink,
+      actionIconContentColor = glassPalette.ink,
+    ),
     title = {
       Column(
         horizontalAlignment = Alignment.CenterHorizontally,
