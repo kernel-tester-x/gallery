@@ -33,14 +33,14 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import com.google.ai.edge.gallery.ui.glass.GlassTokens
+import com.google.ai.edge.gallery.ui.glass.glassChrome
+import com.google.ai.edge.gallery.ui.glass.glassPressBounce
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-
-// import androidx.compose.ui.tooling.preview.Preview
-// import com.google.ai.edge.gallery.ui.preview.PreviewModelManagerViewModel
-// import com.google.ai.edge.gallery.ui.preview.TASK_TEST1
-// import com.google.ai.edge.gallery.ui.theme.GalleryTheme
 
 import androidx.compose.ui.platform.LocalContext
 
@@ -84,24 +84,13 @@ import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.Task
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import com.google.ai.edge.gallery.data.BuiltInTaskId
 import com.google.ai.edge.gallery.proto.ImportedModel
 import com.google.ai.edge.gallery.proto.LlmConfig
@@ -138,8 +127,6 @@ fun ModelList(
   onBenchmarkClicked: (Model) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  // This is just to update "models" list when task.updateTrigger is updated so that the UI can
-  // be properly updated.
   val models by
     remember(task) {
       derivedStateOf {
@@ -250,7 +237,6 @@ fun ModelList(
       verticalArrangement = Arrangement.spacedBy(8.dp),
       state = listState,
     ) {
-      // Task header area.
       item(key = "taskHeader") {
         TaskHeader(
           task = task,
@@ -259,7 +245,6 @@ fun ModelList(
         )
       }
 
-      // Downloaded models section inside AI Chat model list.
       if (filteredDownloadedModels.isNotEmpty()) {
         item(key = "downloadedModelsTitle") {
           Text(
@@ -292,7 +277,6 @@ fun ModelList(
         }
       }
 
-      // Title for recommended models (Google defaults kept intact).
       if (!models.isEmpty()) {
         item(key = "recommendedModelsTitle") {
           Row(
@@ -312,6 +296,7 @@ fun ModelList(
               modifier = Modifier.weight(1f).padding(start = 8.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
+            val searchPalette = GlassTokens.palette()
             OutlinedTextField(
               value = modelSearchQuery,
               onValueChange = {
@@ -322,7 +307,14 @@ fun ModelList(
                 }
               },
               singleLine = true,
-              shape = RoundedCornerShape(24.dp),
+              shape = CircleShape,
+              colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+                cursorColor = searchPalette.accentSky,
+              ),
               placeholder = { Text("Search all models & HF", style = MaterialTheme.typography.bodySmall) },
               leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Search models") },
               trailingIcon = {
@@ -355,13 +347,12 @@ fun ModelList(
                 }
               },
               textStyle = MaterialTheme.typography.bodySmall,
-              modifier = Modifier.weight(1.4f),
+              modifier = Modifier.weight(1.45f).glassChrome(shape = CircleShape, palette = searchPalette, borderWidth = 1.dp),
             )
           }
         }
       }
 
-      // List of models within a task.
       items(items = filteredModels) { model ->
         if (!model.isVariant) {
           val expanded = modelItemExpandedStates.getOrDefault(model.name, null)
@@ -384,7 +375,6 @@ fun ModelList(
         }
       }
 
-      // Coding models (GGUF via llama-server) + live HF search for AI Chat.
       if (isChatTask) {
         item(key = "codingModelsHeader") {
           Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 4.dp)) {
@@ -412,10 +402,12 @@ fun ModelList(
             GgufCatalog.findLocalFile(context, preset.filename)
           }
           val registered = importedModels.any { it.name == preset.filename }
-          Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+          val ggufPalette = GlassTokens.palette()
+          val ggufShape = RoundedCornerShape(20.dp)
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .glassChrome(shape = ggufShape, palette = ggufPalette, borderWidth = 1.dp),
           ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Row(
@@ -427,7 +419,7 @@ fun ModelList(
                 Text(fitText, color = Color(fitColorHex), style = MaterialTheme.typography.labelSmall)
               }
               Text(preset.sizeLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              Text(preset.codingNote, style = MaterialTheme.typography.bodySmall)
+              Text(preset.codingNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
               if (progress != null && progress in 0..99) {
                 LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                 Text("Downloading... $progress%", style = MaterialTheme.typography.labelSmall)
@@ -437,36 +429,50 @@ fun ModelList(
                   Text("Ready in Downloaded", style = MaterialTheme.typography.labelSmall)
                 }
               } else if (localFile != null) {
-                OutlinedButton(
-                  onClick = { registerGgufModel(localFile, preset); ggufRefreshTick++ },
-                  shape = RoundedCornerShape(24.dp),
-                  modifier = Modifier.fillMaxWidth(),
+                val addInteraction = remember { MutableInteractionSource() }
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .glassPressBounce(addInteraction)
+                    .glassChrome(shape = CircleShape, palette = ggufPalette, borderWidth = 1.dp)
+                    .clickable(interactionSource = addInteraction, indication = null) {
+                      registerGgufModel(localFile, preset); ggufRefreshTick++
+                    },
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.Center,
                 ) {
-                  Text("Add to Downloaded")
+                  Text("Add to Downloaded", color = ggufPalette.ink, style = MaterialTheme.typography.titleMedium)
                 }
               } else {
-                OutlinedButton(
-                  onClick = {
-                    ggufDownloadProgress[preset.id] = 0; ggufError = null
-                    scope.launch {
-                      runCatching {
-                        GgufCatalog.downloadModel(context, preset) { pct -> ggufDownloadProgress[preset.id] = pct }
-                      }.onSuccess { file ->
-                        ggufDownloadProgress.remove(preset.id)
-                        registerGgufModel(file, preset)
-                        ggufRefreshTick++
-                      }.onFailure {
-                        ggufDownloadProgress.remove(preset.id)
-                        ggufError = "Download failed: ${it.message}"
+                val dlInteraction = remember { MutableInteractionSource() }
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .height(42.dp)
+                    .glassPressBounce(dlInteraction)
+                    .glassChrome(shape = CircleShape, palette = ggufPalette, borderWidth = 1.dp)
+                    .clickable(interactionSource = dlInteraction, indication = null) {
+                      ggufDownloadProgress[preset.id] = 0; ggufError = null
+                      scope.launch {
+                        runCatching {
+                          GgufCatalog.downloadModel(context, preset) { pct -> ggufDownloadProgress[preset.id] = pct }
+                        }.onSuccess { file ->
+                          ggufDownloadProgress.remove(preset.id)
+                          registerGgufModel(file, preset)
+                          ggufRefreshTick++
+                        }.onFailure {
+                          ggufDownloadProgress.remove(preset.id)
+                          ggufError = "Download failed: ${it.message}"
+                        }
                       }
-                    }
-                  },
-                  shape = RoundedCornerShape(24.dp),
-                  modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    },
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 ) {
-                  Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                  Spacer(modifier = Modifier.size(6.dp))
-                  Text("Download")
+                  Icon(Icons.Rounded.Download, contentDescription = null, tint = ggufPalette.ink, modifier = Modifier.size(18.dp))
+                  Text("Download", color = ggufPalette.ink, style = MaterialTheme.typography.titleMedium)
                 }
               }
             }
@@ -474,7 +480,6 @@ fun ModelList(
         }
       }
 
-      // Title for imported models.
       if (importedModels.isNotEmpty()) {
         item(key = "importedModelsTitle") {
           Text(
@@ -492,7 +497,6 @@ fun ModelList(
         }
       }
 
-      // List of imported models within a task.
       items(items = importedModels, key = { it.name }) { model ->
         Box {
           ModelItem(
@@ -512,7 +516,6 @@ fun ModelList(
       }
     }
 
-    // Gradient overlay at the bottom.
     Box(
       modifier =
         Modifier.fillMaxWidth()
@@ -527,7 +530,6 @@ fun ModelList(
   }
 }
 
-/** Progress of the staggered entrance animation of [TaskHeader] and the list below it. */
 data class TaskHeaderAnimation(
   val taskIconProgress: Float,
   val taskLabelProgress: Float,
@@ -535,7 +537,6 @@ data class TaskHeaderAnimation(
   val modelListProgress: Float,
 )
 
-/** Runs the entrance animation of [TaskHeader], or skips it when [enableAnimation] is false. */
 @Composable
 fun rememberTaskHeaderAnimation(enableAnimation: Boolean): TaskHeaderAnimation {
   val taskIconProgress =
@@ -589,12 +590,6 @@ fun rememberTaskHeaderAnimation(enableAnimation: Boolean): TaskHeaderAnimation {
   )
 }
 
-/**
- * The header at the top of a task's model list: the task icon, name, description, links, and the
- * number of available models.
- *
- * @param modelCountText Replaces the "N models available" line, for example with per-kind counts.
- */
 @Composable
 fun TaskHeader(
   task: Task,
@@ -610,10 +605,8 @@ fun TaskHeader(
       horizontalAlignment = Alignment.CenterHorizontally,
       modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
     ) {
-      // Task icon.
       TaskIcon(task = task, width = 64.dp, animationProgress = animation.taskIconProgress)
 
-      // Task name.
       Box(
         modifier =
           Modifier.offset(x = (20f * (1f - animation.taskIconProgress)).dp).semantics {
@@ -637,11 +630,10 @@ fun TaskHeader(
         )
       }
 
-      // Experimental pill
       if (task.experimental) {
         Box(modifier = Modifier.fillMaxWidth()) {
           Surface(
-            shape = CircleShape, // This creates the "pill" effect
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.secondaryContainer,
             modifier =
               Modifier.align(Alignment.Center).graphicsLayer {
@@ -659,7 +651,6 @@ fun TaskHeader(
         }
       }
 
-      // Description.
       Text(
         task.description,
         textAlign = TextAlign.Center,
@@ -671,7 +662,6 @@ fun TaskHeader(
           },
       )
 
-      // Urls.
       if (task.docUrl.isNotEmpty() || task.sourceCodeUrl.isNotEmpty()) {
         Box(
           modifier =
@@ -702,7 +692,6 @@ fun TaskHeader(
         }
       }
 
-      // Models available.
       val resources = LocalContext.current.resources
       Text(
         modelCountText
@@ -723,18 +712,3 @@ fun TaskHeader(
     }
   }
 }
-
-// @Preview(showBackground = true)
-// @Composable
-// fun ModelListPreview() {
-//   val context = LocalContext.current
-
-//   GalleryTheme {
-//     ModelList(
-//       task = TASK_TEST1,
-//       modelManagerViewModel = PreviewModelManagerViewModel(context = context),
-//       onModelClicked = {},
-//       contentPadding = PaddingValues(all = 16.dp),
-//     )
-//   }
-// }
