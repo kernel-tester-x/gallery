@@ -33,7 +33,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -51,9 +50,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
@@ -125,6 +127,8 @@ import com.google.ai.edge.gallery.ui.common.tts.rememberChatTtsScrollState
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.modelmanager.isTaskEligibleForAudioConfigOnboarding
 import com.google.ai.edge.gallery.ui.modelmanager.refreshAudioConfigOnboardingState
+import com.google.ai.edge.gallery.ui.glass.GlassTokens
+import com.google.ai.edge.gallery.ui.glass.glassPressBounce
 import com.google.ai.edge.gallery.ui.theme.customColors
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
@@ -272,8 +276,8 @@ fun ChatPanel(
   var curMessage by remember { mutableStateOf("") } // Correct state
   val focusManager = LocalFocusManager.current
 
-  // List state to control scrolling.
-  val listState = rememberScrollState()
+  // Virtualized list state for smooth 60/120Hz scrolling even on long chats.
+  val listState = rememberLazyListState()
   val density = LocalDensity.current
   var showBenchmarkConfigsDialog by remember { mutableStateOf(false) }
   val benchmarkMessage: MutableState<ChatMessage?> = remember { mutableStateOf(null) }
@@ -426,8 +430,8 @@ fun ChatPanel(
       val unused = awaitFrame()
       scrollToBottom(
         listState = listState,
+        itemCount = currentMessages.size,
         animate = true,
-        animationDurationMs = SCROLL_ANIMATION_DURATION_MS * 2,
       )
     }
   }
@@ -538,16 +542,21 @@ fun ChatPanel(
             .then(ttsViewportPositionModifier),
       ) {
         val cdChatPanel = stringResource(R.string.cd_chat_panel)
-        Column(
+        LazyColumn(
+          state = listState,
           modifier =
             Modifier.fillMaxSize()
               .nestedScroll(nestedScrollConnection)
               .nestedScroll(ttsUserScrollConnection)
-              .verticalScroll(state = listState)
               .semantics { contentDescription = cdChatPanel },
+          contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp),
           verticalArrangement = Arrangement.Top,
         ) {
-          ChatMessages(messages) { index, message ->
+          itemsIndexed(
+            items = messages,
+            key = { index, message -> "${message.id}_$index" },
+            contentType = { _, message -> message.type },
+          ) { index, message ->
             val imageHistoryCurIndex = remember { mutableIntStateOf(0) }
             var hAlign: Alignment.Horizontal = Alignment.End
             var backgroundColor: Color = MaterialTheme.customColors.userBubbleBgColor
@@ -589,15 +598,6 @@ fun ChatPanel(
             Column(
               modifier =
                 Modifier.fillMaxWidth()
-                  // Update the height of the item in the list when the size changes.
-                  //
-                  // Need to put this modifier here to get the correct size that includes the
-                  // paddings.
-                  .onSizeChanged { size ->
-                    if (itemHeights[index] != size.height) {
-                      itemHeights[index] = size.height
-                    }
-                  }
                   .padding(
                     start = 16.dp + extraPaddingStart,
                     end = 12.dp + extraPaddingEnd,
@@ -772,9 +772,12 @@ fun ChatPanel(
                     ) {
                       LatencyText(message = message)
                       if (message is ChatMessageText && !uiState.inProgress) {
+                        val copyInteraction = remember { MutableInteractionSource() }
                         IconButton(
                           onClick = { copyToClipboard(message.content) },
-                          modifier = Modifier.size(28.dp),
+                          interactionSource = copyInteraction,
+                          modifier =
+                            Modifier.size(28.dp).glassPressBounce(copyInteraction, pressedScale = 0.88f),
                         ) {
                           Icon(
                             imageVector = Icons.Rounded.ContentCopy,
@@ -818,11 +821,11 @@ fun ChatPanel(
             }
           }
 
-          // The spacer at the bottom to push the content up so that the last user message will be
-          // positioned at the top edge of the view when the list is scrolled to the bottom.
-          //
-          // See how `dynamicBottomPadding` is calculated above.
-          Spacer(modifier = Modifier.height(dynamicBottomPadding).fillMaxWidth())
+          // Keep a compact, stable tail spacer instead of thrashing dynamic bottom padding
+          // on every streamed token.
+          item(key = "chat_bottom_spacer") {
+            Spacer(modifier = Modifier.height(8.dp).fillMaxWidth())
+          }
         }
 
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.padding(vertical = 4.dp))
@@ -885,7 +888,7 @@ fun ChatPanel(
         ) {
           ScrollToBottomButton(
             isAtBottom = isAtBottom,
-            onClick = { scope.launch { scrollToBottom(listState, animate = true) } },
+            onClick = { scope.launch { scrollToBottom(listState, itemCount = messages.size, animate = true) } },
           )
         }
       }
@@ -1110,16 +1113,15 @@ private fun DictationBottomFade(visible: Boolean, modifier: Modifier = Modifier)
 }
 
 private suspend fun scrollToBottom(
-  listState: ScrollState,
+  listState: LazyListState,
+  itemCount: Int,
   animate: Boolean = false,
-  animationDurationMs: Int = SCROLL_ANIMATION_DURATION_MS,
 ) {
+  val targetIndex = itemCount.coerceAtLeast(0)
+  if (itemCount <= 0) return
   if (animate) {
-    listState.animateScrollTo(
-      listState.maxValue,
-      animationSpec = tween(durationMillis = animationDurationMs, easing = FastOutSlowInEasing),
-    )
+    listState.animateScrollToItem(index = targetIndex)
   } else {
-    listState.scrollTo(listState.maxValue)
+    listState.scrollToItem(index = targetIndex)
   }
 }
