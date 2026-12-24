@@ -18,6 +18,7 @@ package com.google.ai.edge.gallery.ui.home
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -31,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +44,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.ai.edge.gallery.ui.glass.GlassTokens
+import com.google.ai.edge.gallery.ui.glass.glassChrome
+import com.google.ai.edge.gallery.ui.glass.glassPressBounce
 
 @Composable
 fun SquareDrawerItem(
@@ -52,17 +57,16 @@ fun SquareDrawerItem(
   modifier: Modifier = Modifier,
   iconBrush: Brush? = null,
 ) {
+  val interaction = remember { MutableInteractionSource() }
+  val palette = GlassTokens.palette()
+  val tileShape = RoundedCornerShape(24.dp)
   Column(
     modifier =
       modifier
         .aspectRatio(1f)
-        .clip(RoundedCornerShape(24.dp))
-        .clickable { onClick() }
-        .border(
-          width = 2.dp,
-          color = MaterialTheme.colorScheme.surfaceContainerHigh,
-          shape = RoundedCornerShape(24.dp),
-        )
+        .glassPressBounce(interaction, pressedScale = 0.95f)
+        .glassChrome(shape = tileShape, palette = palette, borderWidth = 1.dp)
+        .clickable(interactionSource = interaction, indication = null) { onClick() }
   ) {
     Column(
       verticalArrangement = Arrangement.SpaceBetween,

@@ -26,12 +26,11 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.google.ai.edge.gallery.R
+import com.google.ai.edge.gallery.ui.glass.GlassIconButton
+import com.google.ai.edge.gallery.ui.glass.GlassTokens
 
 /**
  * A button that is animated to show or hide based on the [isAtBottom] state. When visible, clicking
@@ -52,17 +51,15 @@ fun ScrollToBottomButton(isAtBottom: Boolean, onClick: () -> Unit) {
         ),
     exit = fadeOut(animationSpec = tween(durationMillis = 200)),
   ) {
-    IconButton(
+    val palette = GlassTokens.palette()
+    GlassIconButton(
       onClick = onClick,
-      colors =
-        IconButtonDefaults.filledIconButtonColors(
-          containerColor = MaterialTheme.colorScheme.secondaryContainer
-        ),
+      palette = palette,
     ) {
       Icon(
         imageVector = Icons.Outlined.ArrowDownward,
         contentDescription = stringResource(R.string.cd_scroll_to_bottom),
-        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+        tint = palette.ink,
       )
     }
   }

@@ -243,3 +243,57 @@ fun GlassIconButton(
     content = content,
   )
 }
+
+/**
+ * Shared Apple-inspired motion specs for tactile, non-janky Compose animations.
+ * Keeps high-frequency list scrolling free of layout thrash while giving every
+ * button and card crisp spring press momentum.
+ */
+object GlassMotion {
+  fun pressSpring() = spring<Float>(
+    dampingRatio = 0.72f,
+    stiffness = 420f,
+  )
+
+  fun iconPressSpring() = spring<Float>(
+    dampingRatio = 0.75f,
+    stiffness = 500f,
+  )
+}
+
+/**
+ * Adds tactile spring press momentum (`scaleX`/`scaleY` on the GPU graphicsLayer,
+ * zero relayout) to any existing button, card, or pill while keeping its original shape.
+ */
+@Composable
+fun Modifier.glassPressBounce(
+  interactionSource: MutableInteractionSource,
+  enabled: Boolean = true,
+  pressedScale: Float = 0.96f,
+): Modifier {
+  val pressed by interactionSource.collectIsPressedAsState()
+  val scale by animateFloatAsState(
+    targetValue = if (pressed && enabled) pressedScale else 1f,
+    animationSpec = GlassMotion.pressSpring(),
+    label = "glassPressScale",
+  )
+  return this.graphicsLayer {
+    scaleX = scale
+    scaleY = scale
+  }
+}
+
+/**
+ * Applies translucent Liquid Glass gradient fill + crisp specular border while
+ * preserving the caller's exact [shape]. Zero RenderEffect blur overhead so scrolling
+ * stays smooth on mid-range Snapdragon devices.
+ */
+fun Modifier.glassChrome(
+  shape: Shape,
+  palette: GlassPalette,
+  borderWidth: Dp = 0.8.dp,
+): Modifier =
+  this
+    .clip(shape)
+    .background(Brush.verticalGradient(listOf(palette.fillTop, palette.fillBottom)))
+    .border(BorderStroke(borderWidth, palette.border), shape)
