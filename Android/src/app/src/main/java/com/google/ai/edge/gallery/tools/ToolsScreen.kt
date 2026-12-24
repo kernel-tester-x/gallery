@@ -10,19 +10,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -37,12 +35,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.tools.runtime.SandboxBundleInstaller
 import com.google.ai.edge.gallery.tools.runtime.SandboxToolState
 import com.google.ai.edge.gallery.ui.glass.FloatingGlassBar
 import com.google.ai.edge.gallery.ui.glass.GlassPillButton
+import com.google.ai.edge.gallery.ui.glass.GlassSurface
 import com.google.ai.edge.gallery.ui.glass.GlassTokens
 import com.google.ai.edge.gallery.ui.glass.GlassToolHeader
 import kotlinx.coroutines.launch
@@ -54,9 +56,9 @@ private data class ToolStack(
 )
 
 private val TOOL_STACKS = listOf(
-  ToolStack("web", "Web (JavaScript / TypeScript)", "Ubuntu runtime, Node.js and npm"),
+  ToolStack("web", "Web (JS / TS)", "Ubuntu runtime, Node.js and npm"),
   ToolStack("python", "Python", "python3, pip, venv, build tools"),
-  ToolStack("android", "Android (Java / Kotlin)", "JDK 17, ARM64 Android SDK 36, Build Tools 35"),
+  ToolStack("android", "Android (Java / Kotlin)", "JDK 17, ARM64 SDK 36, Build Tools"),
   ToolStack("cpp", "C/C++", "gcc, g++, make, cmake, gdb"),
   ToolStack("php", "PHP", "php-cli, common extensions, Composer"),
 )
@@ -76,6 +78,7 @@ fun ToolsScreen(
   var rootfsReady by remember { mutableStateOf(SandboxToolState.ubuntuRootfsReady(context)) }
 
   Scaffold(
+    containerColor = MaterialTheme.colorScheme.background,
     topBar = {
       GlassToolHeader(
         title = "Tools",
@@ -140,41 +143,49 @@ fun ToolsScreen(
         Spacer(modifier = Modifier.height(10.dp))
       }
       LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
         modifier = Modifier.weight(1f),
       ) {
         items(TOOL_STACKS, key = { it.id }) { stack ->
           val isInstalled = (stack.id == "web" && rootfsReady) || (stack.id != "web" && stack.id in installed)
           val isInstalling = installingId == stack.id
-          Card(
+          GlassSurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = palette.solidContentCard),
+            shape = CircleShape,
+            elevation = 10.dp,
+            palette = palette,
+            borderWidth = 1.dp,
           ) {
             Row(
               modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Icon(
                 Icons.Rounded.Code,
                 contentDescription = null,
                 tint = palette.accentSky,
+                modifier = Modifier.size(22.dp),
               )
               Spacer(modifier = Modifier.width(12.dp))
               Column(modifier = Modifier.weight(1f)) {
                 Text(
                   stack.title,
-                  style = MaterialTheme.typography.titleMedium,
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.SemiBold,
                   color = palette.ink,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(1.dp))
                 Text(
                   stack.subtitle,
                   style = MaterialTheme.typography.bodySmall,
                   color = palette.inkSoft,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                 )
               }
               Spacer(modifier = Modifier.width(8.dp))
@@ -183,10 +194,21 @@ fun ToolsScreen(
                   Icons.Rounded.CheckCircle,
                   contentDescription = "Installed",
                   tint = palette.accentSky,
+                  modifier = Modifier.padding(end = 10.dp).size(24.dp),
                 )
               } else {
-                FilledTonalButton(
+                GlassPillButton(
+                  label = if (isInstalling) "..." else "Add",
                   enabled = installingId == null,
+                  accent = palette.accentSky,
+                  leadingContent = {
+                    Icon(
+                      Icons.Rounded.Add,
+                      contentDescription = null,
+                      tint = Color.White,
+                      modifier = Modifier.size(18.dp),
+                    )
+                  },
                   onClick = {
                     installingId = stack.id
                     progress = 0.02f
@@ -206,11 +228,7 @@ fun ToolsScreen(
                       installingId = null
                     }
                   },
-                ) {
-                  Icon(Icons.Rounded.Add, contentDescription = null)
-                  Spacer(modifier = Modifier.width(4.dp))
-                  Text(if (isInstalling) "..." else "Add")
-                }
+                )
               }
             }
           }
