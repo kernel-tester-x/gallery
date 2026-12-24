@@ -75,17 +75,12 @@ import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.ui.common.MarkdownText
 import com.google.ai.edge.gallery.ui.common.ProvideTrackableUriHandler
 import com.google.ai.edge.gallery.ui.common.tos.TosViewModel
+import com.google.ai.edge.gallery.ui.glass.GlassTokens
+import com.google.ai.edge.gallery.ui.glass.glassChrome
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.theme.bodyMediumMedium
 import com.google.ai.edge.gallery.ui.theme.customColors
 
-/**
- * Composable function to display a model item in the model manager list.
- *
- * This function renders a card representing a model, displaying its task icon, name, download
- * status, and providing action buttons. It supports expanding to show a model description and
- * buttons for learning more (opening a URL) and downloading/trying the model.
- */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun ModelItem(
@@ -98,33 +93,20 @@ fun ModelItem(
   expanded: Boolean? = null,
   showDeleteButton: Boolean = true,
   canExpand: Boolean = true,
-  /** Whether the model supports benchmarking. If true, the benchmark option will be available. */
   isBenchmarkSupported: Boolean = false,
-  /** Whether to show the benchmark action button prominently in the UI. */
   showBenchmarkActionButton: Boolean = false,
   onExpanded: (Boolean) -> Unit = {},
   modelVariants: List<Model> = listOf(),
   tosViewModel: TosViewModel? = null,
   showProgressIndicator: Boolean = true,
   canShowTryIt: Boolean = true,
-  /** Whether to show the "Best overall" badge for a model shown without a task. */
   showBestOverallBadge: Boolean = false,
-  /**
-   * Whether the model's download status drives the card's status line, unavailability panel, and
-   * action menu. `false` for models whose state the caller renders itself through [statusContent]
-   * and [extraContent].
-   */
   usesDownloadStatus: Boolean = true,
-  /** Replaces the download status line under the model name when set. */
   statusContent: (@Composable () -> Unit)? = null,
   extraContent: (@Composable () -> Unit)? = null,
-  /** Optional model or variant name to highlight with a primary border pulse. */
   highlightedModelName: String? = null,
 ) {
   val modelManagerUiState by modelManagerViewModel.uiState.collectAsStateWithLifecycle()
-  // Only this model's download status is read, so other models' download progress doesn't
-  // recompose this item. Keyed by the model name because lazy lists may reuse this item for
-  // another model.
   val downloadStatus by
     remember(model.name, usesDownloadStatus) {
       derivedStateOf {
@@ -136,14 +118,14 @@ fun ModelItem(
   var isExpanded by remember(model.name, expanded) { mutableStateOf(expanded ?: isBestOverall) }
 
   val isDownloadFailed = downloadStatus?.status == ModelDownloadStatusType.FAILED
-  val cardShape = RoundedCornerShape(size = 12.dp)
+  val cardShape = RoundedCornerShape(size = 20.dp)
+  val glassPalette = GlassTokens.palette()
   val isCardHighlighted = highlightedModelName == model.name && modelVariants.isEmpty()
 
   var boxModifier =
     modifier
       .fillMaxWidth()
-      .clip(cardShape)
-      .background(color = MaterialTheme.customColors.taskCardBgColor)
+      .glassChrome(shape = cardShape, palette = glassPalette, borderWidth = 1.dp)
       .then(
         if (isCardHighlighted) {
           Modifier.border(
@@ -198,7 +180,6 @@ fun ModelItem(
           showBestOverallBadge = showBestOverallBadge,
           statusContent = statusContent,
         )
-        // Model action menu (benchmark, delete), and button to expand/collapse button at the right.
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.align(Alignment.TopEnd)) {
           val isWebImport = model.downloadInfo.imported && model.downloadInfo.url.isNotEmpty()
           if (
@@ -231,11 +212,9 @@ fun ModelItem(
         }
       }
       AnimatedContent(isExpanded, label = "item_layout_transition") { targetState ->
-        // Show description when expanded.
         if (targetState) {
           Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (model.info.isNotEmpty()) {
-              // Track clicks on links embedded in the allowlist-provided model description.
               ProvideTrackableUriHandler {
                 MarkdownText(
                   model.info,
@@ -260,7 +239,6 @@ fun ModelItem(
         }
       }
       SharedTransitionLayout {
-        // Show a single download panel if there are no variants.
         if (modelVariants.isEmpty()) {
           val hasDownloadPanelContent =
             (downloadStatus?.status != ModelDownloadStatusType.SUCCEEDED &&
@@ -278,7 +256,7 @@ fun ModelItem(
               sharedTransitionScope = this@SharedTransitionLayout,
               modifier =
                 Modifier.fillMaxWidth()
-                  .padding(top = if (targetIsExpanded && hasDownloadPanelContent) 12.dp else 0.dp),
+                  .padding(top = if (hasDownloadPanelContent) 10.dp else 0.dp),
               modelManagerViewModel = modelManagerViewModel,
               isExpanded = targetIsExpanded,
               onTryItClicked = { onModelClicked(model) },
@@ -289,9 +267,7 @@ fun ModelItem(
               canShowTryIt = canShowTryIt,
             )
           }
-        }
-        // Show a list of variants with their name, status, and download panels.
-        else {
+        } else {
           val allVariants =
             remember(model, modelVariants) {
               val variants = listOf(model) + modelVariants
@@ -317,8 +293,6 @@ fun ModelItem(
 
                 val showColumnLayout = (!isNotDownloaded && !isDownloaded) || isExpanded
 
-                // Combine the state variables that affect the layout into a single object
-                // to be used as the targetState for AnimatedContent below.
                 val layoutState =
                   remember(showColumnLayout, isExpanded, variantDownloadStatus?.status) {
                     Triple(showColumnLayout, isExpanded, variantDownloadStatus)
@@ -331,10 +305,6 @@ fun ModelItem(
                     ModelVariantHeader(
                       variantModel = variantModel,
                       task = task,
-                      // Use variantDownloadStatus instead of targetVariantDownloadStatus to update
-                      // the download progress because targetVariantDownloadStatus is only updated
-                      // when the download status is updated, not when the download progress is
-                      // updated.
                       downloadStatus = variantDownloadStatus,
                       isExpanded = targetIsExpanded,
                       modelManagerViewModel = modelManagerViewModel,
@@ -366,10 +336,6 @@ fun ModelItem(
                       model = variantModel,
                       downloadStatus = targetVariantDownloadStatus?.status,
                       tosViewModel = tosViewModel,
-                      // Use variantDownloadStatus instead of targetVariantDownloadStatus to update
-                      // the download progress because targetVariantDownloadStatus is only updated
-                      // when the download status is updated, not when the download progress is
-                      // updated.
                       downloadProgress =
                         calculateDownloadProgress(downloadStatus = variantDownloadStatus),
                       animatedVisibilityScope = this@AnimatedContent,
@@ -386,7 +352,7 @@ fun ModelItem(
                     )
                   }
 
-                  val variantShape = RoundedCornerShape(12.dp)
+                  val variantShape = RoundedCornerShape(16.dp)
                   val isVariantHighlighted = highlightedModelName == variantModel.name
                   val containerModifier =
                     Modifier.fillMaxWidth()
@@ -397,8 +363,7 @@ fun ModelItem(
                           ),
                         animatedVisibilityScope = this,
                       )
-                      .clip(variantShape)
-                      .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                      .glassChrome(shape = variantShape, palette = glassPalette, borderWidth = 0.8.dp)
                       .then(
                         if (isVariantHighlighted) {
                           Modifier.border(
@@ -468,10 +433,6 @@ fun ModelItem(
   }
 }
 
-/**
- * Composable for displaying the header of a model variant item, including name, status, and action
- * menu.
- */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun ModelVariantHeader(
@@ -494,7 +455,6 @@ fun ModelVariantHeader(
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(modifier = labelModifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      // Name.
       Text(
         text = variantModel.hierarchy.variantLabel ?: variantModel.name,
         style = bodyMediumMedium,
@@ -502,7 +462,6 @@ fun ModelVariantHeader(
         overflow = TextOverflow.Ellipsis,
         autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp, stepSize = 1.sp),
       )
-      // Status.
       ModelStatusDetails(
         model = variantModel,
         task = task,
@@ -510,7 +469,6 @@ fun ModelVariantHeader(
         isExpanded = isExpanded,
       )
     }
-    // Model action menu (benchmark, delete)
     val isWebImport =
       variantModel.downloadInfo.imported && variantModel.downloadInfo.url.isNotEmpty()
     if (downloadStatus?.status == ModelDownloadStatusType.SUCCEEDED || isWebImport) {
@@ -532,7 +490,6 @@ fun ModelVariantHeader(
   }
 }
 
-/** A reusable composable for displaying an action menu for a model item. */
 @Composable
 fun ModelItemActionMenu(
   model: Model,
@@ -542,7 +499,6 @@ fun ModelItemActionMenu(
   showDeleteButton: Boolean,
   modifier: Modifier = Modifier,
 ) {
-  // Supplementary models without any menu action get no menu button.
   if (model.isSupplementary && (!showBenchmarkButton || !model.isLlm) && !showDeleteButton) {
     return
   }
