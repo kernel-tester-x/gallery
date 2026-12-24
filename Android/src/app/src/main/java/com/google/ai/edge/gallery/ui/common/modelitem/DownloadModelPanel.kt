@@ -187,7 +187,7 @@ fun DownloadModelPanel(
           enabled = isDownloadButtonEnabled(downloadStatus, model),
           modelManagerViewModel = modelManagerViewModel,
           onClicked = onTryItClicked,
-          compact = !isExpanded,
+          compact = false,
           canShowTryIt = canShowTryIt,
           modifier =
             Modifier.sharedElement(
