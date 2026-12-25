@@ -86,7 +86,7 @@ android {
 kotlin {
   compilerOptions {
     jvmTarget.set(JvmTarget.JVM_11)
-    freeCompilerArgs.addAll("-Xskip-metadata-version-check")
+    freeCompilerArgs.addAll("-Xskip-metadata-version-check", "-Xcontext-parameters")
   }
 }
 
@@ -106,6 +106,8 @@ dependencies {
   implementation("com.github.luben:zstd-jni:1.5.7-12@aar")
   // UniFFI Kotlin bindings call libgallery_engine.so through JNA (Apache-2.0)
   implementation("net.java.dev.jna:jna:5.19.1@aar")
+  // Real iOS 26 Liquid Glass shapes dependency for com.kyant.backdrop (Apache-2.0)
+  implementation("io.github.kyant0:shapes:1.0.0")
   implementation(libs.material.icon.extended)
   implementation(libs.androidx.work.runtime)
   implementation(libs.androidx.datastore)

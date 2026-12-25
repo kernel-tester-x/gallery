@@ -1,10 +1,8 @@
 package com.google.ai.edge.gallery.ui.glass
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,10 +15,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -30,30 +30,91 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.emptyBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
 
-/**
- * Multi-layer Apple iOS 26–inspired Liquid Glass tokens for Jetpack Compose (minSdk 31+).
- *
- * Designed specifically for Gallery's dark background (#0E0E10) and light theme:
- * - Translucent vertical gradient body with inner top specular sheen
- * - Diagonal bright-to-soft-to-glint specular rim highlight (1.dp lens edge)
- * - Soft inner bottom depth shadow for genuine convex glass thickness
- * - GPU graphicsLayer spring bounce on press with zero layout thrash
- */
+val LocalBackdrop = staticCompositionLocalOf<Backdrop> { emptyBackdrop() }
+
+@Composable
+fun GalleryGlassStage(
+  modifier: Modifier = Modifier,
+  darkTheme: Boolean = isSystemInDarkTheme(),
+  content: @Composable BoxScope.() -> Unit,
+) {
+  val backdrop = rememberLayerBackdrop()
+  Box(modifier = modifier.fillMaxSize()) {
+    Box(
+      modifier = Modifier
+        .matchParentSize()
+        .layerBackdrop(backdrop)
+        .drawBehind {
+          if (darkTheme) {
+            drawRect(Color(0xFF0E0E10))
+            val r = size.maxDimension * 0.58f
+            drawCircle(
+              brush = Brush.radialGradient(
+                colors = listOf(Color(0x241B4D89), Color.Transparent),
+                center = Offset(size.width * 0.12f, size.height * 0.18f),
+                radius = r,
+              ),
+              radius = r,
+              center = Offset(size.width * 0.12f, size.height * 0.18f),
+            )
+            drawCircle(
+              brush = Brush.radialGradient(
+                colors = listOf(Color(0x1C342B63), Color.Transparent),
+                center = Offset(size.width * 0.90f, size.height * 0.42f),
+                radius = r * 0.95f,
+              ),
+              radius = r * 0.95f,
+              center = Offset(size.width * 0.90f, size.height * 0.42f),
+            )
+            drawCircle(
+              brush = Brush.radialGradient(
+                colors = listOf(Color(0x1A183B4E), Color.Transparent),
+                center = Offset(size.width * 0.35f, size.height * 0.88f),
+                radius = r * 0.9f,
+              ),
+              radius = r * 0.9f,
+              center = Offset(size.width * 0.35f, size.height * 0.88f),
+            )
+          } else {
+            drawRect(
+              Brush.verticalGradient(
+                listOf(Color(0xFFF3F6FC), Color(0xFFE9EFF8), Color(0xFFF0F4FA))
+              )
+            )
+          }
+        },
+    )
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
+      Box(modifier = Modifier.matchParentSize(), content = content)
+    }
+  }
+}
+
 @Immutable
 data class GlassPalette(
   val fillTop: Color,
@@ -83,14 +144,14 @@ object GlassTokens {
   fun palette(darkTheme: Boolean = isSystemInDarkTheme()): GlassPalette {
     return if (darkTheme) {
       GlassPalette(
-        fillTop = Color(0xCC2A2F3A),
-        fillMid = Color(0xB81D2129),
-        fillBottom = Color(0xC215181F),
+        fillTop = Color(0x78282D38),
+        fillMid = Color(0x661C2029),
+        fillBottom = Color(0x7014171E),
         borderTopLeft = Color(0x6EFFFFFF),
         borderMid = Color(0x24FFFFFF),
         borderBottomRight = Color(0x42D8E6FF),
-        innerSheenTop = Color(0x1CFFFFFF),
-        innerDepthBottom = Color(0x2E000000),
+        innerSheenTop = Color(0x18FFFFFF),
+        innerDepthBottom = Color(0x26000000),
         border = Color(0x4DFFFFFF),
         ink = Color(0xFFF5F7FA),
         inkSoft = Color(0xBFE5E9F0),
@@ -102,14 +163,14 @@ object GlassTokens {
       )
     } else {
       GlassPalette(
-        fillTop = Color(0xE8FFFFFF),
-        fillMid = Color(0xD4F1F5FB),
-        fillBottom = Color(0xDCE6ECF5),
+        fillTop = Color(0xA6FFFFFF),
+        fillMid = Color(0x8CF1F5FB),
+        fillBottom = Color(0x96E6ECF5),
         borderTopLeft = Color(0xF0FFFFFF),
         borderMid = Color(0x80FFFFFF),
         borderBottomRight = Color(0xA6D2DDF0),
-        innerSheenTop = Color(0x4DFFFFFF),
-        innerDepthBottom = Color(0x12000000),
+        innerSheenTop = Color(0x3DFFFFFF),
+        innerDepthBottom = Color(0x10000000),
         border = Color(0xB3FFFFFF),
         ink = Color(0xFF111418),
         inkSoft = Color(0xB828303A),
@@ -123,9 +184,6 @@ object GlassTokens {
   }
 }
 
-/**
- * Multi-layer diagonal specular glass rim brush resembling iOS 26 lens refraction edges.
- */
 fun glassSpecularRimBrush(palette: GlassPalette): Brush =
   Brush.linearGradient(
     colorStops = arrayOf(
@@ -138,10 +196,6 @@ fun glassSpecularRimBrush(palette: GlassPalette): Brush =
     end = Offset.Infinite,
   )
 
-/**
- * Multi-layer Liquid Glass translucent surface with specular top-left rim,
- * soft inner lens sheen, deep bottom edge, and ambient shadow.
- */
 @Composable
 fun GlassSurface(
   modifier: Modifier = Modifier,
@@ -166,9 +220,6 @@ fun GlassSurface(
   )
 }
 
-/**
- * Full-width floating capsule bar for navigation or bottom dock actions.
- */
 @Composable
 fun FloatingGlassBar(
   modifier: Modifier = Modifier,
@@ -197,10 +248,6 @@ fun FloatingGlassBar(
   }
 }
 
-/**
- * Spring-responsive Liquid Glass pill CTA button (44–48.dp touch target) with
- * vertical gloss highlight and specular lens rim.
- */
 @Composable
 fun GlassPillButton(
   label: String,
@@ -211,6 +258,12 @@ fun GlassPillButton(
   contentColor: Color = Color.White,
   leadingContent: (@Composable RowScope.() -> Unit)? = null,
 ) {
+  val backdrop = LocalBackdrop.current
+  val density = LocalDensity.current
+  val blurPx = with(density) { 12.dp.toPx() }
+  val lensHeightPx = with(density) { 10.dp.toPx() }
+  val lensAmountPx = with(density) { 20.dp.toPx() }
+
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
   val scale by animateFloatAsState(
@@ -220,16 +273,16 @@ fun GlassPillButton(
   )
   val rimBrush = Brush.linearGradient(
     colorStops = arrayOf(
-      0.0f to Color.White.copy(alpha = 0.55f),
-      0.45f to Color.White.copy(alpha = 0.14f),
-      1.0f to Color.White.copy(alpha = 0.30f),
+      0.0f to Color.White.copy(alpha = 0.58f),
+      0.45f to Color.White.copy(alpha = 0.16f),
+      1.0f to Color.White.copy(alpha = 0.34f),
     ),
     start = Offset.Zero,
     end = Offset.Infinite,
   )
   val fillBrush = Brush.verticalGradient(
     colors = listOf(
-      Color.White.copy(alpha = 0.18f),
+      Color.White.copy(alpha = 0.20f),
       Color.Transparent,
       Color.Black.copy(alpha = 0.16f),
     ),
@@ -243,10 +296,32 @@ fun GlassPillButton(
         alpha = if (enabled) 1f else 0.45f
       }
       .defaultMinSize(minHeight = 44.dp)
-      .shadow(elevation = 8.dp, shape = CircleShape, ambientColor = accent.copy(alpha = 0.32f), spotColor = accent.copy(alpha = 0.45f))
-      .clip(CircleShape)
-      .background(accent)
-      .background(fillBrush)
+      .shadow(
+        elevation = 8.dp,
+        shape = CircleShape,
+        ambientColor = accent.copy(alpha = 0.32f),
+        spotColor = accent.copy(alpha = 0.45f),
+      )
+      .drawBackdrop(
+        backdrop = backdrop,
+        shape = { CircleShape },
+        effects = {
+          vibrancy()
+          blur(blurPx)
+          lens(
+            refractionHeight = lensHeightPx,
+            refractionAmount = lensAmountPx,
+            depthEffect = true,
+            chromaticAberration = false,
+          )
+        },
+        highlight = { Highlight.Default.copy(width = 0.75.dp, alpha = 0.85f) },
+        shadow = { null },
+        onDrawSurface = {
+          drawRect(accent.copy(alpha = 0.84f))
+          drawRect(fillBrush)
+        },
+      )
       .border(BorderStroke(1.dp, rimBrush), CircleShape)
       .clickable(
         enabled = enabled,
@@ -276,9 +351,6 @@ fun GlassPillButton(
   }
 }
 
-/**
- * 48.dp circular real Liquid Glass icon button with diagonal specular rim and spring bounce.
- */
 @Composable
 fun GlassIconButton(
   onClick: () -> Unit,
@@ -316,9 +388,6 @@ fun GlassIconButton(
   )
 }
 
-/**
- * Shared Apple-inspired motion specs for tactile, non-janky Compose animations.
- */
 object GlassMotion {
   fun pressSpring() = spring<Float>(
     dampingRatio = 0.70f,
@@ -331,10 +400,6 @@ object GlassMotion {
   )
 }
 
-/**
- * Adds tactile spring press momentum (`scaleX`/`scaleY` on the GPU graphicsLayer,
- * zero relayout) to any button, card, or pill while keeping its original shape.
- */
 @Composable
 fun Modifier.glassPressBounce(
   interactionSource: MutableInteractionSource,
@@ -353,39 +418,57 @@ fun Modifier.glassPressBounce(
   }
 }
 
-/**
- * Applies multi-layer iOS 26 Liquid Glass fill, top inner lens sheen, bottom inner depth,
- * and diagonal specular rim border while preserving the caller's exact [shape].
- * Zero RenderEffect blur stall so LazyColumn scrolling stays 60/120 fps on Snapdragon devices.
- */
+@Composable
 fun Modifier.glassChrome(
   shape: Shape,
   palette: GlassPalette,
   borderWidth: Dp = 1.dp,
-): Modifier =
-  this
-    .clip(shape)
-    .background(
-      Brush.verticalGradient(
-        colorStops = arrayOf(
-          0.0f to palette.fillTop,
-          0.48f to palette.fillMid,
-          1.0f to palette.fillBottom,
-        ),
-      )
+): Modifier {
+  val backdrop = LocalBackdrop.current
+  val density = LocalDensity.current
+  val blurPx = with(density) { 14.dp.toPx() }
+  val lensHeightPx = with(density) { 12.dp.toPx() }
+  val lensAmountPx = with(density) { 24.dp.toPx() }
+  val isCornerBased = shape is CornerBasedShape
+
+  val bodyBrush = Brush.verticalGradient(
+    colorStops = arrayOf(
+      0.0f to palette.fillTop,
+      0.48f to palette.fillMid,
+      1.0f to palette.fillBottom,
+    ),
+  )
+  val sheenBrush = Brush.verticalGradient(
+    colorStops = arrayOf(
+      0.0f to palette.innerSheenTop,
+      0.24f to Color.Transparent,
+      0.76f to Color.Transparent,
+      1.0f to palette.innerDepthBottom,
+    ),
+  )
+
+  return this
+    .drawBackdrop(
+      backdrop = backdrop,
+      shape = { shape },
+      effects = {
+        vibrancy()
+        blur(blurPx)
+        if (isCornerBased) {
+          lens(
+            refractionHeight = lensHeightPx,
+            refractionAmount = lensAmountPx,
+            depthEffect = true,
+            chromaticAberration = false,
+          )
+        }
+      },
+      highlight = { Highlight.Default.copy(width = 0.75.dp, alpha = 0.85f) },
+      shadow = { null },
+      onDrawSurface = {
+        drawRect(bodyBrush)
+        drawRect(sheenBrush)
+      },
     )
-    .drawWithContent {
-      drawContent()
-      // Subtle top inner lens sheen (gives genuine curved glass reflection feel)
-      drawRect(
-        brush = Brush.verticalGradient(
-          colorStops = arrayOf(
-            0.0f to palette.innerSheenTop,
-            0.22f to Color.Transparent,
-            0.78f to Color.Transparent,
-            1.0f to palette.innerDepthBottom,
-          ),
-        ),
-      )
-    }
     .border(BorderStroke(borderWidth, glassSpecularRimBrush(palette)), shape)
+}
