@@ -3,16 +3,14 @@ package com.google.ai.edge.gallery.tools.agent
 import android.content.Context
 import com.google.ai.edge.gallery.tools.runtime.SandboxRuntime
 import com.google.ai.edge.gallery.tools.rust.RustEngineBridge
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.TimeUnit
 
 /**
  * Multi-step local coding agent loop talking to the loopback llama-server API.
@@ -24,7 +22,6 @@ object SandboxAgentEngine {
   private const val MAX_STEPS = 12
   private const val MAX_TOOL_RESULT_CHARS = 4000
   private const val MAX_OUTPUT_TOKENS = 2048
-  private const val COMMAND_TIMEOUT_SECONDS = 30L
   private val TOOL_TAG_REGEX = Regex("<tool>([\\s\\S]*?)</tool>")
 
   private const val SYSTEM_PROMPT = """You are a local coding assistant running inside the user's sandbox workspace on Android.
@@ -82,6 +79,7 @@ Rules:
     for (step in 0 until MAX_STEPS) {
       if (isStopped()) break
       var sentLen = 0
+      var suppressStream = false
       val reply = runCatching {
         streamCompletion(
           messages = messages,
@@ -92,16 +90,25 @@ Rules:
           topP = topP,
           isStopped = isStopped,
           onThinkingStatus = { onStatus("Thinking...") },
-        ) { soFar ->
-          val safeEnd = safeVisibleEnd(soFar)
-          if (safeEnd > sentLen) {
-            val chunk = soFar.substring(sentLen, safeEnd)
-            sentLen = safeEnd
+        ) { full ->
+          if (suppressStream) return@streamCompletion
+          val pending = full.substring(sentLen)
+          val safeCount = safeVisibleEnd(pending)
+          if (safeCount > 0) {
+            val chunk = pending.substring(0, safeCount)
+            sentLen += safeCount
             finalReply.append(chunk)
             onDelta(chunk)
           }
+          if (
+            full.regionMatches(sentLen, "<tool>", 0, 6) ||
+            full.regionMatches(sentLen, "<think>", 0, 7)
+          ) {
+            suppressStream = true
+          }
         }
       }.getOrElse { err ->
+        if (err is CancellationException) throw err
         return@withContext Result.failure(err)
       }
 
@@ -170,7 +177,7 @@ Rules:
     Result.success(finalReply.toString())
   }
 
-  /** Stop streaming before `<tool>`, `<think>`, or a partial prefix of `<tool>`. */
+  /** Stop streaming before `<tool>`, `<think>`, or a partial prefix of either tag. */
   internal fun safeVisibleEnd(text: String): Int = RustEngineBridge.safeVisibleEnd(text)
 
   /** Merge consecutive same-role messages so strict chat templates never reject payloads. */
@@ -294,7 +301,7 @@ Rules:
     topP: Double,
     isStopped: () -> Boolean,
     onThinkingStatus: () -> Unit,
-    onSoFar: (String) -> Unit,
+    onProgress: (StringBuilder) -> Unit,
   ): String {
     val payload = JSONObject()
       .put("model", "local")
@@ -328,24 +335,15 @@ Rules:
         for (line in lines) {
           if (isStopped()) break
           if (!line.startsWith("data:")) continue
-          val data = line.removePrefix("data:").trim()
-          if (data == "[DONE]") break
-          if (data.isEmpty()) continue
-          val obj = runCatching { JSONObject(data) }.getOrNull() ?: continue
-          val delta = obj.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: continue
-          if (!delta.isNull("reasoning_content") && full.isEmpty()) {
-            val rPiece = delta.optString("reasoning_content", "")
-            if (rPiece.isNotEmpty() && !announcedThinking) {
-              announcedThinking = true
-              onThinkingStatus()
-            }
+          val delta = RustEngineBridge.parseSseLine(line)
+          if (delta.done) break
+          if (delta.reasoning.isNotEmpty() && full.isEmpty() && !announcedThinking) {
+            announcedThinking = true
+            onThinkingStatus()
           }
-          if (!delta.isNull("content")) {
-            val piece = delta.optString("content", "")
-            if (piece.isNotEmpty()) {
-              full.append(piece)
-              onSoFar(full.toString())
-            }
+          if (delta.content.isNotEmpty()) {
+            full.append(delta.content)
+            onProgress(full)
           }
         }
       }

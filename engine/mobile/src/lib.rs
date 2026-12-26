@@ -3,6 +3,50 @@ use std::path::{Component, Path, PathBuf};
 
 uniffi::setup_scaffolding!();
 
+const VISIBLE_END_TAGS: [&str; 2] = ["<tool>", "<think>"];
+
+const CODING_KEYWORDS: &[&str] = &[
+    "create ",
+    "write file",
+    "edit ",
+    "modify ",
+    "delete file",
+    "list files",
+    "read file",
+    "run ",
+    "execute ",
+    "build ",
+    "compile ",
+    "fix ",
+    "debug ",
+    "refactor ",
+    "install ",
+    "terminal",
+    "shell",
+    "command",
+    "python",
+    "node ",
+    "npm ",
+    "php ",
+    "gcc",
+    "clang",
+    "script",
+    ".py",
+    ".js",
+    ".ts",
+    ".rs",
+    ".kt",
+    ".java",
+    ".c",
+    ".cpp",
+    ".php",
+    ".sh",
+    ".html",
+    ".json",
+    ".zip",
+    "uploads/",
+];
+
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum EngineError {
     #[error("Invalid path: {reason}")]
@@ -141,19 +185,39 @@ pub fn parse_tool_call(text: String) -> Option<ToolCall> {
 }
 
 /// Returns the UTF-16 code-unit index up to which streamed assistant text is safe
-/// for Kotlin `String.substring(0, idx)` without flashing partial `<tool>` or `<think>` tags.
+/// for Kotlin `String.substring(0, idx)` without flashing `<tool>`, `<think>`,
+/// or any trailing partial prefix of those tags.
 #[uniffi::export]
 pub fn safe_visible_end(text: String) -> u32 {
-    let markers = ["<tool>", "<think>", "<tool", "<think"];
     let mut byte_limit = text.len();
-    for m in markers {
-        if let Some(idx) = text.find(m) {
+    for tag in VISIBLE_END_TAGS {
+        if let Some(idx) = text.find(tag) {
             if idx < byte_limit {
                 byte_limit = idx;
             }
         }
     }
-    text[..byte_limit].encode_utf16().count() as u32
+
+    let prefix_slice = &text[..byte_limit];
+    for tag in VISIBLE_END_TAGS {
+        let max_k = (tag.len() - 1).min(prefix_slice.len());
+        for k in (1..=max_k).rev() {
+            if prefix_slice.ends_with(&tag[..k]) {
+                let candidate = prefix_slice.len() - k;
+                if candidate < byte_limit {
+                    byte_limit = candidate;
+                }
+                break;
+            }
+        }
+    }
+
+    let visible = &text[..byte_limit];
+    if visible.is_ascii() {
+        byte_limit as u32
+    } else {
+        visible.encode_utf16().count() as u32
+    }
 }
 
 /// Fast routing gate matching Gallery's v1 behavior: plain greetings go straight
@@ -161,16 +225,10 @@ pub fn safe_visible_end(text: String) -> u32 {
 #[uniffi::export]
 pub fn is_coding_task_prompt(prompt: String) -> bool {
     let lower = prompt.trim().to_lowercase();
-    if lower.is_empty() || lower.len() < 4 {
+    if lower.len() < 4 {
         return false;
     }
-    let keywords = [
-        "create ", "write ", "edit ", "run ", "execute ", "build ", "compile ",
-        "fix ", "debug ", "refactor ", "install ", "script", "file ",
-        ".py", ".js", ".ts", ".rs", ".kt", ".java", ".cpp", ".php", ".sh",
-        "terminal", "shell", "command", "uploads/",
-    ];
-    keywords.iter().any(|kw| lower.contains(kw))
+    CODING_KEYWORDS.iter().any(|kw| lower.contains(kw))
 }
 
 /// Validates a relative path against a sandbox root, preventing `..` traversal.
@@ -202,10 +260,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_sse_content_and_done() {
+    fn parses_sse_content_reasoning_and_done() {
         let d = parse_sse_line(r#"data: {"choices":[{"delta":{"content":"hi"}}]}"#.to_string());
         assert!(!d.done);
         assert_eq!(d.content, "hi");
+        assert!(d.reasoning.is_empty());
+
+        let r = parse_sse_line(
+            r#"data: {"choices":[{"delta":{"reasoning_content":"step 1"}}]}"#.to_string(),
+        );
+        assert!(!r.done);
+        assert_eq!(r.reasoning, "step 1");
+
         assert!(parse_sse_line("data: [DONE]".to_string()).done);
     }
 
@@ -222,6 +288,7 @@ mod tests {
         assert!(!is_coding_task_prompt("hi".to_string()));
         assert!(!is_coding_task_prompt("hello how are you".to_string()));
         assert!(is_coding_task_prompt("create hello.py and run it".to_string()));
+        assert!(is_coding_task_prompt("list files in workspace".to_string()));
     }
 
     #[test]
@@ -234,9 +301,13 @@ mod tests {
     }
 
     #[test]
-    fn safe_visible_end_handles_utf16_emoji() {
+    fn safe_visible_end_handles_utf16_emoji_and_partial_tags() {
         // "Hi 🚀 " = 3 + 2 (UTF-16 surrogate pair) + 1 = 6 UTF-16 code units
         let s = "Hi 🚀 <tool>{\"name\":\"run\"}</tool>".to_string();
         assert_eq!(safe_visible_end(s), 6);
+
+        assert_eq!(safe_visible_end("Hi 🚀 <to".to_string()), 6);
+        assert_eq!(safe_visible_end("Answer <thi".to_string()), 7);
+        assert_eq!(safe_visible_end("a < b".to_string()), 5);
     }
 }
