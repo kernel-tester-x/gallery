@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,30 +35,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.tools.runtime.SandboxBundleInstaller
 import com.google.ai.edge.gallery.tools.runtime.SandboxToolState
+import com.google.ai.edge.gallery.tools.rust.RustEngineBridge
+import com.google.ai.edge.gallery.ui.glass.Capsule
+import com.google.ai.edge.gallery.ui.glass.Feel
 import com.google.ai.edge.gallery.ui.glass.FloatingGlassBar
 import com.google.ai.edge.gallery.ui.glass.GlassPillButton
 import com.google.ai.edge.gallery.ui.glass.GlassSurface
 import com.google.ai.edge.gallery.ui.glass.GlassTokens
 import com.google.ai.edge.gallery.ui.glass.GlassToolHeader
+import com.google.ai.edge.gallery.ui.glass.rememberFeel
+import com.google.ai.edge.gallery.ui.theme.Candy
+import com.google.ai.edge.gallery.ui.theme.ClearType
 import kotlinx.coroutines.launch
 
 private data class ToolStack(
   val id: String,
   val title: String,
   val subtitle: String,
+  val accent: Color,
 )
 
 private val TOOL_STACKS = listOf(
-  ToolStack("web", "Web (JS / TS)", "Ubuntu runtime, Node.js and npm"),
-  ToolStack("python", "Python", "python3, pip, venv, build tools"),
-  ToolStack("android", "Android (Java / Kotlin)", "JDK 17, ARM64 SDK 36, Build Tools"),
-  ToolStack("cpp", "C/C++", "gcc, g++, make, cmake, gdb"),
-  ToolStack("php", "PHP", "php-cli, common extensions, Composer"),
+  ToolStack("web", "Web (JS / TS)", "Ubuntu runtime, Node.js and npm", Candy.Sky),
+  ToolStack("python", "Python", "python3, pip, venv, build tools", Candy.Mint),
+  ToolStack("android", "Android (Java / Kotlin)", "JDK 17, ARM64 SDK 36, Build Tools", Candy.Lime),
+  ToolStack("cpp", "C/C++", "gcc, g++, make, cmake, gdb", Candy.Grape),
+  ToolStack("php", "PHP", "php-cli, common extensions, Composer", Candy.Tangerine),
 )
 
 @Composable
@@ -71,18 +75,22 @@ fun ToolsScreen(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val palette = GlassTokens.palette()
+  val feel = rememberFeel()
   var installed by remember { mutableStateOf(SandboxToolState.readInstalled(context)) }
   var installingId by remember { mutableStateOf<String?>(null) }
   var statusText by remember { mutableStateOf<String?>(null) }
   var progress by remember { mutableFloatStateOf(0f) }
   var rootfsReady by remember { mutableStateOf(SandboxToolState.ubuntuRootfsReady(context)) }
+  val rustStatus = remember {
+    if (RustEngineBridge.isNativeLoaded) "Rust native" else "Kotlin fallback"
+  }
 
   Scaffold(
-    containerColor = MaterialTheme.colorScheme.background,
+    containerColor = Color.Transparent,
     topBar = {
       GlassToolHeader(
         title = "Tools",
-        subtitle = if (rootfsReady) "Ubuntu runtime ready" else "On-device PRoot runtimes",
+        subtitle = if (rootfsReady) "Ubuntu ready · $rustStatus" else "On-device PRoot runtimes · $rustStatus",
         onBackClick = onBack,
         modifier = Modifier.statusBarsPadding(),
       )
@@ -104,7 +112,7 @@ fun ToolsScreen(
         )
         Text(
           text = if (rootfsReady) "PRoot Shell Ready" else "Open Terminal Probe",
-          style = MaterialTheme.typography.bodyMedium,
+          style = ClearType.Body,
           color = palette.inkSoft,
           modifier = Modifier.weight(1f),
         )
@@ -125,12 +133,8 @@ fun ToolsScreen(
       if (statusText != null) {
         Text(
           text = statusText.orEmpty(),
-          style = MaterialTheme.typography.bodySmall,
-          color = if (installingId != null) {
-            palette.accentSky
-          } else {
-            MaterialTheme.colorScheme.error
-          },
+          style = ClearType.Caption,
+          color = if (installingId != null) palette.accentSky else Candy.Tomato,
           modifier = Modifier.padding(top = 4.dp),
         )
         if (installingId != null) {
@@ -138,6 +142,7 @@ fun ToolsScreen(
           LinearProgressIndicator(
             progress = { progress },
             modifier = Modifier.fillMaxWidth(),
+            color = palette.accentSky,
           )
         }
         Spacer(modifier = Modifier.height(10.dp))
@@ -152,7 +157,7 @@ fun ToolsScreen(
           val isInstalling = installingId == stack.id
           GlassSurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = CircleShape,
+            shape = Capsule,
             elevation = 10.dp,
             palette = palette,
             borderWidth = 1.dp,
@@ -166,15 +171,14 @@ fun ToolsScreen(
               Icon(
                 Icons.Rounded.Code,
                 contentDescription = null,
-                tint = palette.accentSky,
+                tint = stack.accent,
                 modifier = Modifier.size(22.dp),
               )
               Spacer(modifier = Modifier.width(12.dp))
               Column(modifier = Modifier.weight(1f)) {
                 Text(
                   stack.title,
-                  style = MaterialTheme.typography.titleSmall,
-                  fontWeight = FontWeight.SemiBold,
+                  style = ClearType.BodyStrong,
                   color = palette.ink,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
@@ -182,7 +186,7 @@ fun ToolsScreen(
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
                   stack.subtitle,
-                  style = MaterialTheme.typography.bodySmall,
+                  style = ClearType.Caption,
                   color = palette.inkSoft,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
@@ -193,14 +197,14 @@ fun ToolsScreen(
                 Icon(
                   Icons.Rounded.CheckCircle,
                   contentDescription = "Installed",
-                  tint = palette.accentSky,
+                  tint = Candy.Lime,
                   modifier = Modifier.padding(end = 10.dp).size(24.dp),
                 )
               } else {
                 GlassPillButton(
                   label = if (isInstalling) "..." else "Add",
                   enabled = installingId == null,
-                  accent = palette.accentSky,
+                  accent = stack.accent,
                   leadingContent = {
                     Icon(
                       Icons.Rounded.Add,
@@ -222,8 +226,10 @@ fun ToolsScreen(
                         installed = SandboxToolState.readInstalled(context)
                         rootfsReady = SandboxToolState.ubuntuRootfsReady(context)
                         statusText = null
+                        feel(Feel.Confirm)
                       }.onFailure { err ->
                         statusText = err.message ?: "Install failed"
+                        feel(Feel.Reject)
                       }
                       installingId = null
                     }

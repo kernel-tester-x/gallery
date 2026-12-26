@@ -135,8 +135,21 @@ Rules:
         break
       }
 
-      val rawJson = toolMatch.groupValues[1].trim()
-      val json = runCatching { JSONObject(rawJson) }.getOrNull()
+      val parsedTool = RustEngineBridge.parseToolCall(reply)
+      val json = if (parsedTool != null) {
+        val argsObj = runCatching { JSONObject(parsedTool.argsJson) }.getOrNull()
+        if (argsObj != null && argsObj.length() > 0) {
+          argsObj.put("name", parsedTool.name)
+        } else {
+          runCatching { JSONObject(toolMatch.groupValues[1].trim()) }
+            .getOrNull()
+            ?.put("name", parsedTool.name)
+            ?: JSONObject().put("name", parsedTool.name)
+        }
+      } else {
+        val rawJson = toolMatch.groupValues[1].trim()
+        runCatching { JSONObject(rawJson) }.getOrNull()
+      }
       if (json == null) {
         if (nudgeCount < 2) {
           nudgeCount++

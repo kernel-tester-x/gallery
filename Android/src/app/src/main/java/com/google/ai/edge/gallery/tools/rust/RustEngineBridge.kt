@@ -5,6 +5,7 @@ import com.google.ai.edge.gallery.tools.rust.engineVersion as nativeEngineVersio
 import com.google.ai.edge.gallery.tools.rust.initLogging as nativeInitLogging
 import com.google.ai.edge.gallery.tools.rust.isCodingTaskPrompt as nativeIsCodingTaskPrompt
 import com.google.ai.edge.gallery.tools.rust.parseSseLine as nativeParseSseLine
+import com.google.ai.edge.gallery.tools.rust.parseToolCall as nativeParseToolCall
 import com.google.ai.edge.gallery.tools.rust.safeVisibleEnd as nativeSafeVisibleEnd
 import com.google.ai.edge.gallery.tools.rust.validateWorkspacePath as nativeValidateWorkspacePath
 import org.json.JSONObject
@@ -15,12 +16,18 @@ data class ParsedSseDelta(
   val reasoning: String,
 )
 
+data class ParsedToolCall(
+  val name: String,
+  val argsJson: String,
+)
+
 /**
  * Safe facade over the UniFFI-generated Rust library (`libgallery_engine.so`).
  *
- * Delegates hot-path SSE parsing, tag-boundary scanning, prompt routing, and workspace
- * path validation to Rust when `libgallery_engine.so` is loaded, while retaining
- * pure-Kotlin fallbacks so non-arm64 devices or failed loads never crash the app.
+ * Delegates hot-path SSE parsing, `<tool>` JSON parsing, tag-boundary scanning,
+ * prompt routing, and workspace path validation to Rust when `libgallery_engine.so`
+ * is loaded, while retaining pure-Kotlin fallbacks so non-arm64 devices or failed
+ * loads never crash the app.
  */
 object RustEngineBridge {
   private const val TAG = "RustEngineBridge"
@@ -52,6 +59,17 @@ object RustEngineBridge {
     }
   }
 
+  fun engineVersion(): String {
+    if (isNativeLoaded) {
+      try {
+        return nativeEngineVersion()
+      } catch (t: Throwable) {
+        Log.w(TAG, "Native engineVersion failed, falling back", t)
+      }
+    }
+    return "kotlin-fallback"
+  }
+
   fun parseSseLine(rawLine: String): ParsedSseDelta {
     if (isNativeLoaded) {
       try {
@@ -66,6 +84,18 @@ object RustEngineBridge {
       }
     }
     return parseSseLineFallback(rawLine)
+  }
+
+  fun parseToolCall(text: String): ParsedToolCall? {
+    if (isNativeLoaded) {
+      try {
+        val tc = nativeParseToolCall(text) ?: return null
+        return ParsedToolCall(name = tc.name, argsJson = tc.argsJson)
+      } catch (t: Throwable) {
+        Log.w(TAG, "Native parseToolCall failed, falling back to Kotlin", t)
+      }
+    }
+    return parseToolCallFallback(text)
   }
 
   fun isCodingTaskPrompt(prompt: String): Boolean {
@@ -157,5 +187,25 @@ object RustEngineBridge {
     } else {
       ParsedSseDelta(done = false, content = content, reasoning = reasoning)
     }
+  }
+
+  private fun parseToolCallFallback(text: String): ParsedToolCall? {
+    val startTag = "<tool>"
+    val endTag = "</tool>"
+    val startIdx = text.indexOf(startTag)
+    if (startIdx < 0) return null
+    val contentStart = startIdx + startTag.length
+    val endIdx = text.indexOf(endTag, startIndex = contentStart)
+    if (endIdx < 0) return null
+    val raw = text.substring(contentStart, endIdx).trim()
+    val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+    val name = obj.optString("name", "").trim()
+    if (name.isEmpty()) return null
+    val args = when {
+      obj.has("arguments") && !obj.isNull("arguments") -> obj.get("arguments").toString()
+      obj.has("args") && !obj.isNull("args") -> obj.get("args").toString()
+      else -> obj.toString()
+    }
+    return ParsedToolCall(name = name, argsJson = args)
   }
 }

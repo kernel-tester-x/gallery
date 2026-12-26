@@ -192,17 +192,11 @@ object GgufServerEngine {
         while (true) {
           if (isCancelled()) break
           val line = reader.readLine() ?: break
-          if (!line.startsWith("data:")) continue
-          val data = line.removePrefix("data:").trim()
-          if (data.isEmpty()) continue
-          if (data == "[DONE]") break
-          val delta = runCatching {
-            JSONObject(data).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")
-          }.getOrNull() ?: continue
-          val piece = if (delta.isNull("content")) "" else delta.optString("content", "")
-          if (piece.isNotEmpty()) {
-            full.append(piece)
-            onDelta(piece)
+          val parsed = com.google.ai.edge.gallery.tools.rust.RustEngineBridge.parseSseLine(line)
+          if (parsed.done) break
+          if (parsed.content.isNotEmpty()) {
+            full.append(parsed.content)
+            onDelta(parsed.content)
           }
         }
       }

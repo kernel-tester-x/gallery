@@ -98,11 +98,7 @@ pub fn engine_version() -> String {
 pub fn init_logging() {
     #[cfg(target_os = "android")]
     {
-        android_logger::init_once(
-            android_logger::Config::default()
-                .with_max_level(log::LevelFilter::Info)
-                .with_tag("GalleryRust"),
-        );
+        android_logger::init_once(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("GalleryRust"));
     }
 }
 
@@ -112,58 +108,29 @@ pub fn parse_sse_line(raw_line: String) -> SseDelta {
     let trimmed = raw_line.trim();
     let payload = match trimmed.strip_prefix("data:") {
         Some(p) => p.trim(),
-        None => {
-            return SseDelta {
-                done: false,
-                content: String::new(),
-                reasoning: String::new(),
-            }
-        }
+        None => return SseDelta { done: false, content: String::new(), reasoning: String::new() },
     };
 
     if payload.is_empty() {
-        return SseDelta {
-            done: false,
-            content: String::new(),
-            reasoning: String::new(),
-        };
+        return SseDelta { done: false, content: String::new(), reasoning: String::new() };
     }
 
     if payload == "[DONE]" {
-        return SseDelta {
-            done: true,
-            content: String::new(),
-            reasoning: String::new(),
-        };
+        return SseDelta { done: true, content: String::new(), reasoning: String::new() };
     }
 
     let parsed: OpenAiChunk = match serde_json::from_str(payload) {
         Ok(v) => v,
-        Err(_) => {
-            return SseDelta {
-                done: false,
-                content: String::new(),
-                reasoning: String::new(),
-            }
-        }
+        Err(_) => return SseDelta { done: false, content: String::new(), reasoning: String::new() },
     };
 
-    let delta = parsed
-        .choices
-        .and_then(|c| c.into_iter().next())
-        .and_then(|c| c.delta);
+    let delta = parsed.choices.and_then(|c| c.into_iter().next()).and_then(|c| c.delta);
 
     match delta {
-        Some(d) => SseDelta {
-            done: false,
-            content: d.content.unwrap_or_default(),
-            reasoning: d.reasoning_content.or(d.thinking).unwrap_or_default(),
-        },
-        None => SseDelta {
-            done: false,
-            content: String::new(),
-            reasoning: String::new(),
-        },
+        Some(d) => {
+            SseDelta { done: false, content: d.content.unwrap_or_default(), reasoning: d.reasoning_content.or(d.thinking).unwrap_or_default() }
+        }
+        None => SseDelta { done: false, content: String::new(), reasoning: String::new() },
     }
 }
 
@@ -180,10 +147,7 @@ pub fn parse_tool_call(text: String) -> Option<ToolCall> {
     let raw: RawToolCall = serde_json::from_str(json_slice).ok()?;
     let args_value = raw.arguments.unwrap_or(raw.args);
     let args_json = serde_json::to_string(&args_value).unwrap_or_else(|_| "{}".to_string());
-    Some(ToolCall {
-        name: raw.name,
-        args_json,
-    })
+    Some(ToolCall { name: raw.name, args_json })
 }
 
 /// Returns the UTF-16 code-unit index up to which streamed assistant text is safe
@@ -239,9 +203,7 @@ pub fn is_coding_task_prompt(prompt: String) -> bool {
 pub fn validate_workspace_path(root: String, relative: String) -> Result<String, EngineError> {
     let rel_path = Path::new(relative.trim());
     if rel_path.is_absolute() {
-        return Err(EngineError::InvalidPath {
-            reason: "Absolute paths are not allowed".to_string(),
-        });
+        return Err(EngineError::InvalidPath { reason: "Absolute paths are not allowed".to_string() });
     }
     let mut clean = PathBuf::from(root.trim());
     for comp in rel_path.components() {
@@ -249,9 +211,7 @@ pub fn validate_workspace_path(root: String, relative: String) -> Result<String,
             Component::Normal(seg) => clean.push(seg),
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err(EngineError::InvalidPath {
-                    reason: "Path escapes workspace root".to_string(),
-                });
+                return Err(EngineError::InvalidPath { reason: "Path escapes workspace root".to_string() });
             }
         }
     }
@@ -269,9 +229,7 @@ mod tests {
         assert_eq!(d.content, "hi");
         assert!(d.reasoning.is_empty());
 
-        let r = parse_sse_line(
-            r#"data: {"choices":[{"delta":{"reasoning_content":"step 1"}}]}"#.to_string(),
-        );
+        let r = parse_sse_line(r#"data: {"choices":[{"delta":{"reasoning_content":"step 1"}}]}"#.to_string());
         assert!(!r.done);
         assert_eq!(r.reasoning, "step 1");
 
@@ -299,10 +257,7 @@ mod tests {
     #[test]
     fn blocks_path_traversal() {
         assert!(validate_workspace_path("/data/ws".to_string(), "../etc/passwd".to_string()).is_err());
-        assert_eq!(
-            validate_workspace_path("/data/ws".to_string(), "uploads/hello.py".to_string()).unwrap(),
-            "/data/ws/uploads/hello.py"
-        );
+        assert_eq!(validate_workspace_path("/data/ws".to_string(), "uploads/hello.py".to_string()).unwrap(), "/data/ws/uploads/hello.py");
     }
 
     #[test]

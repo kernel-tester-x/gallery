@@ -1,0 +1,17 @@
+# Third-Party Notices (`v2-rust-glass`)
+
+This branch incorporates open-source components under their respective licenses:
+
+- **Artefact** (https://github.com/ArtefactApp/Artefact) — MIT OR Apache-2.0
+  - Liquid Glass UI primitives (`ui/glass/`), motion springs, tactile haptics, adaptive ink,
+    aurora/liquid wallpapers, and `ArtefactTheme.kt` typography/color system.
+- **AndroidLiquidGlass** by Kyant0 (https://github.com/Kyant0/AndroidLiquidGlass) — Apache-2.0
+  - Vendored `com.kyant.backdrop` GPU blur, AGSL lens refraction, highlights, and shadows.
+- **AndroidLiquidGlassView** by Donny Yale (https://github.com/QmDeve/AndroidLiquidGlassView) — MIT
+  - Velocity squash-and-stretch (`LiquidStretchState`) re-implemented for Jetpack Compose.
+- **OFL UI Typefaces** (`Android/src/app/src/main/res/font/`, licenses in `assets/licences/OFL-*.txt`):
+  - Outfit, Plus Jakarta Sans, Fraunces, DM Serif Display, Doto, and Bricolage Grotesque — SIL Open Font License 1.1.
+- **UniFFI** (https://github.com/mozilla/uniffi-rs) — MPL-2.0
+- **JNA** (https://github.com/java-native-access/jna) — Apache-2.0
+- **llama.cpp** (v1.0.0) — MIT License (separate CPU executable)
+- **PRoot** — GPL-2.0-or-later (separate executable); **talloc** — LGPL-3.0-or-later

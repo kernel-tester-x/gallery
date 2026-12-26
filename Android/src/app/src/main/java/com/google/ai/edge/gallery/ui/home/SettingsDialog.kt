@@ -87,13 +87,24 @@ import com.google.ai.edge.gallery.proto.Theme
 import com.google.ai.edge.gallery.services.asr.AsrEngineType
 import com.google.ai.edge.gallery.ui.common.ClickableLink
 import com.google.ai.edge.gallery.ui.common.tos.AppTosDialog
+import androidx.compose.foundation.horizontalScroll
+import com.google.ai.edge.gallery.ui.glass.GlassChip
 import com.google.ai.edge.gallery.ui.glass.GlassPillButton
+import com.google.ai.edge.gallery.ui.glass.GlassSettings
+import com.google.ai.edge.gallery.ui.glass.GlassStyle
+import com.google.ai.edge.gallery.ui.glass.GlassToggle
 import com.google.ai.edge.gallery.ui.glass.GlassTokens
+import com.google.ai.edge.gallery.ui.glass.MotionSettings
+import com.google.ai.edge.gallery.ui.glass.MotionStyle
+import com.google.ai.edge.gallery.ui.glass.Wallpaper
 import com.google.ai.edge.gallery.ui.glass.glassChrome
 import com.google.ai.edge.gallery.ui.glass.glassPressBounce
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.modelmanager.checkAsrEngineSupport
 import com.google.ai.edge.gallery.ui.modelmanager.saveAsrEngineType
+import com.google.ai.edge.gallery.ui.theme.AppFont
+import com.google.ai.edge.gallery.ui.theme.Candy
+import com.google.ai.edge.gallery.ui.theme.ClearType
 import com.google.ai.edge.gallery.ui.theme.ThemeSettings
 import com.google.ai.edge.gallery.ui.theme.labelSmallNarrow
 import java.time.Instant
@@ -209,6 +220,8 @@ fun SettingsDialog(
               }
             }
           }
+
+          LiquidGlassSettingsSection(context = context)
 
           val selectedAsrEngine by
             modelManagerViewModel.selectedAsrEngineType.collectAsStateWithLifecycle()
@@ -416,7 +429,12 @@ fun SettingsDialog(
                       "• llama.cpp (v1.0.0) — MIT License (separate CPU executable)\n" +
                       "• Commons Compress — Apache-2.0\n" +
                       "• zstd-jni — BSD 2-Clause\n" +
-                      "• Process launcher patterns — MIT License"
+                      "• Process launcher patterns — MIT License\n" +
+                      "• Artefact UI glass/motion/haptics — MIT OR Apache-2.0\n" +
+                      "• AndroidLiquidGlass (backdrop) — Apache-2.0\n" +
+                      "• AndroidLiquidGlassView stretch — MIT License\n" +
+                      "• UniFFI — MPL-2.0; JNA — Apache-2.0\n" +
+                      "• Outfit / Plus Jakarta Sans / Fraunces / DM Serif / Doto / Bricolage — SIL OFL 1.1"
                   )
                 },
                 confirmButton = {
@@ -526,5 +544,151 @@ private fun AsrEngineOptionRow(
       }
     }
     RadioButton(selected = selected, onClick = null, enabled = enabled)
+  }
+}
+
+@Composable
+private fun LiquidGlassSettingsSection(context: Context) {
+  val palette = GlassTokens.palette()
+  val glassPresets = remember {
+    listOf(
+      "Default" to GlassStyle.Default,
+      "Frosted" to GlassStyle.Frosted,
+      "Crystal" to GlassStyle.Crystal,
+      "Lite" to GlassStyle.Lite,
+    )
+  }
+  val motionPresets = remember {
+    listOf(
+      "Calm" to MotionStyle.Calm,
+      "Normal" to MotionStyle.Normal,
+      "Bouncy" to MotionStyle.Bouncy,
+      "Jelly" to MotionStyle.Jelly,
+    )
+  }
+  val wallpapers = remember {
+    listOf(
+      "Aurora" to Wallpaper.Aurora,
+      "Liquid" to Wallpaper.Liquid,
+    )
+  }
+
+  Column(
+    modifier = Modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Text(
+      text = "Liquid glass & motion",
+      style = ClearType.Title,
+      color = palette.ink,
+    )
+
+    Text(text = "Glass style", style = ClearType.Caption, color = palette.inkSoft)
+    Row(
+      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      glassPresets.forEach { (label, preset) ->
+        val selected = GlassSettings.style == preset
+        GlassChip(
+          onClick = { GlassSettings.update(context, preset) },
+          height = 36.dp,
+          fill = { if (selected) Candy.Sky.copy(alpha = 0.24f) else androidx.compose.ui.graphics.Color.Transparent },
+          ink = if (selected) Candy.Sky else palette.ink,
+          label = label,
+        ) {
+          Text(label, style = ClearType.Label, color = if (selected) Candy.Sky else palette.ink, maxLines = 1)
+        }
+      }
+    }
+
+    Text(text = "Motion feel", style = ClearType.Caption, color = palette.inkSoft)
+    Row(
+      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      motionPresets.forEach { (label, preset) ->
+        val selected = MotionSettings.style == preset
+        GlassChip(
+          onClick = { MotionSettings.update(context, preset) },
+          height = 36.dp,
+          fill = { if (selected) Candy.Grape.copy(alpha = 0.22f) else androidx.compose.ui.graphics.Color.Transparent },
+          ink = if (selected) Candy.Grape else palette.ink,
+          label = label,
+        ) {
+          Text(label, style = ClearType.Label, color = if (selected) Candy.Grape else palette.ink, maxLines = 1)
+        }
+      }
+    }
+
+    Text(text = "Wallpaper", style = ClearType.Caption, color = palette.inkSoft)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      wallpapers.forEach { (label, wp) ->
+        val selected = GlassSettings.wallpaper == wp
+        GlassChip(
+          onClick = { GlassSettings.updateWallpaper(context, wp) },
+          height = 36.dp,
+          fill = { if (selected) Candy.Mint.copy(alpha = 0.22f) else androidx.compose.ui.graphics.Color.Transparent },
+          ink = if (selected) Candy.Mint else palette.ink,
+          label = label,
+        ) {
+          Text(label, style = ClearType.Label, color = if (selected) Candy.Mint else palette.ink, maxLines = 1)
+        }
+      }
+    }
+
+    GlassSettingToggleRow(
+      title = "Adaptive luminance",
+      checked = GlassSettings.adaptive,
+      accent = Candy.Sky,
+      onChange = { GlassSettings.updateAdaptive(context, it) },
+    )
+    GlassSettingToggleRow(
+      title = "Reduce transparency",
+      checked = GlassSettings.reduceTransparency,
+      accent = Candy.Tangerine,
+      onChange = { GlassSettings.updateReduceTransparency(context, it) },
+    )
+    GlassSettingToggleRow(
+      title = "Haptic feedback",
+      checked = GlassSettings.haptics,
+      accent = Candy.Mint,
+      onChange = { GlassSettings.updateHaptics(context, it) },
+    )
+    GlassSettingToggleRow(
+      title = "System font (off = Outfit)",
+      checked = AppFont.system,
+      accent = Candy.Bubblegum,
+      onChange = { on ->
+        AppFont.system = on
+        context.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putBoolean("systemFont", on).apply()
+      },
+    )
+  }
+}
+
+@Composable
+private fun GlassSettingToggleRow(
+  title: String,
+  checked: Boolean,
+  accent: androidx.compose.ui.graphics.Color,
+  onChange: (Boolean) -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    Text(
+      text = title,
+      style = ClearType.Body,
+      color = GlassTokens.palette().ink,
+      modifier = Modifier.weight(1f).padding(end = 12.dp),
+    )
+    GlassToggle(
+      checked = checked,
+      onChange = onChange,
+      accent = accent,
+    )
   }
 }

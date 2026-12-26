@@ -1,33 +1,21 @@
-# Design System — Apple-Inspired Liquid Glass (`v2-rust-glass`)
+# Design System — Artefact Liquid Glass (`v2-rust-glass`)
 
-Source tokens adapted from `VoltAgent/awesome-design-md` (`design-md/apple/DESIGN.md`) for Android Jetpack Compose (`minSdk 31+`).
+Adapted directly from `ArtefactApp/Artefact` (`DESIGN.md`, MIT OR Apache-2.0) and `Kyant0/AndroidLiquidGlass` (`com.kyant.backdrop`, Apache-2.0) for Android Jetpack Compose (`minSdk 31+`).
 
 ## Core Principle
-- UI chrome recedes so content speaks: translucent floating top bars, pills, and docks (`GlassSurface`, `FloatingGlassBar`, `GlassToolHeader`).
-- Content surfaces remain solid and legible with strong ink contrast (`palette.solidContentCard`).
-- One primary interactive blue carries the main action per screen.
+- Content stands forward; chrome floats as live GPU-blurred, refracting Liquid Glass (`GlassStage` / `GalleryGlassStage`, `GlassSurface`, `FloatingGlassBar`, `GlassPill`, `GlassCircle`, `GlassChip`, `GlassToolHeader`).
+- Everything responds to the finger (`InteractiveHighlight` AGSL press glow, `liquidPressTransform`, `LiquidStretchState`, `JellyPress`, `Feel` haptics).
+- All glass, motion, and typography tokens are user-configurable live in **Settings ▸ Liquid glass & motion**.
 
-## Color Tokens (from `VoltAgent/awesome-design-md/design-md/apple/DESIGN.md`)
-- `primary`: `#0066cc`
-- `primary-focus`: `#0071e3`
-- `primary-on-dark`: `#2997ff`
-- `ink` / `body`: `#1d1d1f`
-- `body-on-dark`: `#ffffff`
-- `body-muted`: `#cccccc`
-- `ink-muted-80`: `#333333`
-- `ink-muted-48`: `#7a7a7a`
-- `divider-soft`: `#f0f0f0`
-- `hairline`: `#e0e0e0`
-- `canvas`: `#ffffff`
-- `canvas-parchment`: `#f5f5f7`
-- `surface-pearl`: `#fafafc`
-- `surface-tile-1`: `#272729`
-- `surface-tile-2`: `#2a2a2c`
-- `surface-tile-3`: `#252527`
-- `surface-black`: `#000000`
-- `surface-chip-translucent`: `#d2d2d7`
+## Ported Modules (`ui/glass/` & `ui/theme/`)
+- `ArtefactTheme.kt`: `Candy` accents (`Sky`, `Tomato`, `Lemon`, `Lime`, `Mint`, `Grape`, `Bubblegum`, `Tangerine`), `CardTone` / `Tone`, `ClearColors`, `LightClear`, `DarkClear`, `Outfit`, `Jakarta`, `Fraunces`, `Serif`, `Doto`, `ClearType`, `AppFont`.
+- `Style.kt`: `GlassStyle` presets (`Default`, `Frosted`, `Crystal`, `Lite`, `MenuFrost`, `MenuFrostDark`), `Wallpaper` (`Aurora`, `Liquid`, `Custom`), `GlassSettings`.
+- `Motion.kt`: `MotionStyle` (`Calm`, `Normal`, `Bouncy`, `Jelly`), `EaseCurve`, `MotionSettings`, `Fluid`, `GlassMotion`.
+- `Haptics.kt`: `Feel`, `Haptics`, `ProvideGlassHaptics`, `rememberFeel`.
+- `Press.kt`, `Shapes.kt`, `Backdrops.kt`, `AdaptiveGlass.kt`, `AdaptiveInk.kt`, `Surfaces.kt`, `Buttons.kt`, `Controls.kt`, `Tabs.kt`, `Pages.kt`, `Loader.kt`, `Overlays.kt`, `MorphButton.kt`, `LiquidMorph.kt`, `SystemAccessibility.kt`.
+- `GlassSurface.kt` & `GlassToolHeader.kt`: Gallery compatibility facade backed by Artefact's settings, motion, haptics, `Aurora` / `Liquid` wallpaper, and `GlassOverlayLayer`.
 
-## Compose Surfaces
-- `ToolsScreen.kt`: `GlassToolHeader` + floating `FloatingGlassBar` dock + `GlassPillButton("Terminal")` + solid rounded cards.
-- `ToolsTerminalScreen.kt`: `GlassToolHeader` with `Stop` / `Re-check` pill + `rustEngine` probe status line.
-- `ModelPageAppBar.kt`: `CenterAlignedTopAppBar` tinted with `GlassTokens.palette().fillTop.copy(alpha = 0.88f)` and matching ink contrast.
+## Assets & Licenses
+- Wallpapers & skies: `res/drawable/wallpaper_liquid_{dark,light}.jpg`, `res/drawable-nodpi/sky_{desk,thoughts,today}.png`.
+- Fonts: `res/font/{outfit,jakarta,jakarta_italic,fraunces,dm_serif,dm_serif_italic,doto,bricolage}.ttf` (licenses in `assets/licences/OFL-*.txt`).
+- See root `NOTICE` for full third-party attribution.

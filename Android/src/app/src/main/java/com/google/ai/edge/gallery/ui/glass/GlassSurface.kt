@@ -1,8 +1,8 @@
 package com.google.ai.edge.gallery.ui.glass
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -31,11 +30,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -43,28 +41,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.google.ai.edge.gallery.proto.Theme
+import com.google.ai.edge.gallery.ui.theme.AppFont
+import com.google.ai.edge.gallery.ui.theme.Candy
+import com.google.ai.edge.gallery.ui.theme.ClearTheme
+import com.google.ai.edge.gallery.ui.theme.ClearType
+import com.google.ai.edge.gallery.ui.theme.ThemeSettings
+import com.google.ai.edge.gallery.ui.theme.clear
 import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.GlassShaderWarmup
-import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 
-val LocalBackdrop = staticCompositionLocalOf<Backdrop> { emptyBackdrop() }
-
 private val GlassHighlightSpec = Highlight.Default.copy(width = 0.75.dp, alpha = 0.85f)
-private val GlassHighlightProvider: () -> Highlight? = { GlassHighlightSpec }
 private val NoShadowProvider: () -> Shadow? = { null }
 private val CircleShapeProvider: () -> Shape = { CircleShape }
 
@@ -88,13 +86,33 @@ private val PillFillBrush = Brush.verticalGradient(
   ),
 )
 
+/**
+ * Root glass stage wired directly to Artefact's Liquid Glass engine:
+ * - Loads persisted [GlassSettings], [MotionSettings], and [AppFont].
+ * - Provides [ClearTheme], [ProvideGlassHaptics], [ProvideScreenInk], [LocalBackdrop],
+ *   and [LocalGlassOverlayHost] / [GlassOverlayLayer].
+ * - Paints Artefact's [Aurora] (with [AuroraMoods.Desk] sky painting in light mode),
+ *   glossy Liquid wallpaper, or custom user wallpaper behind the glass layer.
+ *
+ * Canonical [LocalBackdrop] lives in `Backdrops.kt` and [GlassMotion] lives in `Motion.kt`.
+ */
 @Composable
 fun GalleryGlassStage(
   modifier: Modifier = Modifier,
-  darkTheme: Boolean = isSystemInDarkTheme(),
+  darkTheme: Boolean = (isSystemInDarkTheme() || ThemeSettings.themeOverride.value == Theme.THEME_DARK) &&
+    ThemeSettings.themeOverride.value != Theme.THEME_LIGHT,
+  mood: AuroraMood = AuroraMoods.Desk,
   content: @Composable BoxScope.() -> Unit,
 ) {
+  val context = LocalContext.current
+  remember(context) {
+    GlassSettings.load(context)
+    AppFont.load(context)
+    true
+  }
+
   val backdrop = rememberLayerBackdrop()
+  val overlayHost = remember { GlassOverlayHost() }
 
   // Stagger AGSL RuntimeShader compilation one shader per frame to prevent first-scroll jank.
   LaunchedEffect(Unit) {
@@ -103,52 +121,21 @@ fun GalleryGlassStage(
     }
   }
 
-  Box(modifier = modifier.fillMaxSize()) {
-    Box(
-      modifier = Modifier
-        .matchParentSize()
-        .layerBackdrop(backdrop)
-        .drawWithCache {
-          if (darkTheme) {
-            val r = (size.maxDimension * 0.58f).coerceAtLeast(1f)
-            val c1 = Offset(size.width * 0.12f, size.height * 0.18f)
-            val c2 = Offset(size.width * 0.90f, size.height * 0.42f)
-            val c3 = Offset(size.width * 0.35f, size.height * 0.88f)
-            val r2 = (r * 0.95f).coerceAtLeast(1f)
-            val r3 = (r * 0.9f).coerceAtLeast(1f)
-            val b1 = Brush.radialGradient(
-              colors = listOf(Color(0x241B4D89), Color.Transparent),
-              center = c1,
-              radius = r,
-            )
-            val b2 = Brush.radialGradient(
-              colors = listOf(Color(0x1C342B63), Color.Transparent),
-              center = c2,
-              radius = r2,
-            )
-            val b3 = Brush.radialGradient(
-              colors = listOf(Color(0x1A183B4E), Color.Transparent),
-              center = c3,
-              radius = r3,
-            )
-            onDrawBehind {
-              drawRect(Color(0xFF0E0E10))
-              drawCircle(brush = b1, radius = r, center = c1)
-              drawCircle(brush = b2, radius = r2, center = c2)
-              drawCircle(brush = b3, radius = r3, center = c3)
+  ClearTheme(darkTheme = darkTheme, cleanAppearance = false) {
+    ProvideGlassHaptics {
+      ProvideScreenInk(enabled = GlassSettings.adaptive) {
+        CompositionLocalProvider(LocalGlassOverlayHost provides overlayHost) {
+          Box(modifier = modifier.fillMaxSize()) {
+            Box(modifier = Modifier.matchParentSize().layerBackdrop(backdrop)) {
+              Aurora(mood = mood, modifier = Modifier.matchParentSize())
             }
-          } else {
-            val lightBg = Brush.verticalGradient(
-              listOf(Color(0xFFF3F6FC), Color(0xFFE9EFF8), Color(0xFFF0F4FA))
-            )
-            onDrawBehind {
-              drawRect(lightBg)
+            CompositionLocalProvider(LocalBackdrop provides backdrop) {
+              Box(modifier = Modifier.matchParentSize(), content = content)
+              GlassOverlayLayer(overlayHost)
             }
           }
-        },
-    )
-    CompositionLocalProvider(LocalBackdrop provides backdrop) {
-      Box(modifier = Modifier.matchParentSize(), content = content)
+        }
+      }
     }
   }
 }
@@ -183,12 +170,12 @@ private val DarkGlassPalette = GlassPalette(
   innerSheenTop = Color(0x18FFFFFF),
   innerDepthBottom = Color(0x26000000),
   border = Color(0x4DFFFFFF),
-  ink = Color(0xFFF5F7FA),
+  ink = Color(0xFFEEF1FF),
   inkSoft = Color(0xBFE5E9F0),
-  accentSky = Color(0xFF0A84FF),
+  accentSky = Candy.Sky,
   accentSkyDeep = Color(0xFF0066D6),
-  accentTomato = Color(0xFFFF453A),
-  solidContentCard = Color(0xFF1A1D24),
+  accentTomato = Candy.Tomato,
+  solidContentCard = Color(0xFF1A1B3C),
   elevationShadow = Color(0x88000000),
 )
 
@@ -202,11 +189,11 @@ private val LightGlassPalette = GlassPalette(
   innerSheenTop = Color(0x3DFFFFFF),
   innerDepthBottom = Color(0x10000000),
   border = Color(0xB3FFFFFF),
-  ink = Color(0xFF111418),
+  ink = Color(0xFF172033),
   inkSoft = Color(0xB828303A),
-  accentSky = Color(0xFF007AFF),
+  accentSky = Candy.Sky,
   accentSkyDeep = Color(0xFF005EC4),
-  accentTomato = Color(0xFFFF3B30),
+  accentTomato = Candy.Tomato,
   solidContentCard = Color(0xFFFFFFFF),
   elevationShadow = Color(0x2E000000),
 )
@@ -227,12 +214,12 @@ private val DarkSpecularRimBrush = buildSpecularRimBrush(DarkGlassPalette)
 private val LightSpecularRimBrush = buildSpecularRimBrush(LightGlassPalette)
 
 object GlassTokens {
-  val Sky = Color(0xFF0A84FF)
+  val Sky = Candy.Sky
   val SkyDeep = Color(0xFF0066D6)
-  val Tomato = Color(0xFFFF453A)
+  val Tomato = Candy.Tomato
 
   @Composable
-  fun palette(darkTheme: Boolean = isSystemInDarkTheme()): GlassPalette =
+  fun palette(darkTheme: Boolean = clear.dark): GlassPalette =
     if (darkTheme) DarkGlassPalette else LightGlassPalette
 }
 
@@ -307,6 +294,8 @@ fun GlassPillButton(
 ) {
   val backdrop = LocalBackdrop.current
   val density = LocalDensity.current
+  val style = GlassSettings.style
+  val haptics = LocalHaptics.current
   val blurPx = with(density) { 12.dp.toPx() }
   val lensHeightPx = with(density) { 10.dp.toPx() }
   val lensAmountPx = with(density) { 20.dp.toPx() }
@@ -319,58 +308,74 @@ fun GlassPillButton(
     label = "pillScale",
   )
 
-  val effectsBlock = remember<BackdropEffectScope.() -> Unit>(blurPx, lensHeightPx, lensAmountPx) {
-    {
-      vibrancy()
-      blur(blurPx)
-      lens(
-        refractionHeight = lensHeightPx,
-        refractionAmount = lensAmountPx,
-        depthEffect = true,
-        chromaticAberration = false,
-      )
-    }
-  }
-  val surfaceTint = remember(accent) { accent.copy(alpha = 0.84f) }
+  val surfaceTint = remember(accent, style.tint) { accent.copy(alpha = (0.84f * style.tint.coerceIn(0.6f, 1.3f)).coerceIn(0.55f, 0.95f)) }
   val ambientShadow = remember(accent) { accent.copy(alpha = 0.32f) }
   val spotShadow = remember(accent) { accent.copy(alpha = 0.45f) }
-  val onDrawSurfaceBlock = remember<DrawScope.() -> Unit>(surfaceTint) {
-    {
-      drawRect(surfaceTint)
-      drawRect(PillFillBrush)
-    }
-  }
+  val useSolid = solidGlass
 
-  Box(
-    modifier = modifier
-      .graphicsLayer {
-        val s = scaleState.value
-        scaleX = s
-        scaleY = s
-        alpha = if (enabled) 1f else 0.45f
+  val baseModifier = modifier
+    .graphicsLayer {
+      val s = scaleState.value
+      scaleX = s
+      scaleY = s
+      alpha = if (enabled) 1f else 0.45f
+    }
+    .defaultMinSize(minHeight = 44.dp)
+    .shadow(
+      elevation = 8.dp,
+      shape = CircleShape,
+      ambientColor = ambientShadow,
+      spotColor = spotShadow,
+    )
+
+  val chromeModifier = if (useSolid) {
+    baseModifier
+      .clip(CircleShape)
+      .background(accent)
+  } else {
+    val effectsBlock = remember<BackdropEffectScope.() -> Unit>(style, blurPx, lensHeightPx, lensAmountPx) {
+      {
+        glassEffects(
+          style = style,
+          blurPx = blurPx,
+          refractionHeightPx = lensHeightPx,
+          refractionAmountPx = lensAmountPx,
+          depthEffect = true,
+        )
       }
-      .defaultMinSize(minHeight = 44.dp)
-      .shadow(
-        elevation = 8.dp,
-        shape = CircleShape,
-        ambientColor = ambientShadow,
-        spotColor = spotShadow,
-      )
+    }
+    val highlightProvider = remember<() -> Highlight?>(style) {
+      { glassHighlight(style, GlassHighlightSpec) }
+    }
+    val onDrawSurfaceBlock = remember<DrawScope.() -> Unit>(surfaceTint) {
+      {
+        drawRect(surfaceTint)
+        drawRect(PillFillBrush)
+      }
+    }
+    baseModifier
       .drawBackdrop(
         backdrop = backdrop,
         shape = CircleShapeProvider,
         effects = effectsBlock,
-        highlight = GlassHighlightProvider,
+        highlight = highlightProvider,
         shadow = NoShadowProvider,
         onDrawSurface = onDrawSurfaceBlock,
       )
       .border(PillRimBorder, CircleShape)
+  }
+
+  Box(
+    modifier = chromeModifier
       .clickable(
         enabled = enabled,
         interactionSource = interaction,
         indication = null,
         role = Role.Button,
-        onClick = onClick,
+        onClick = {
+          haptics?.play(Feel.Tap)
+          onClick()
+        },
       )
       .padding(horizontal = 20.dp, vertical = 10.dp),
     contentAlignment = Alignment.Center,
@@ -385,7 +390,7 @@ fun GlassPillButton(
       Text(
         text = label,
         color = contentColor,
-        style = MaterialTheme.typography.labelLarge,
+        style = ClearType.Label,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
       )
@@ -402,6 +407,7 @@ fun GlassIconButton(
 ) {
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
+  val haptics = LocalHaptics.current
   val scaleState = animateFloatAsState(
     targetValue = if (pressed) 0.91f else 1f,
     animationSpec = GlassMotion.iconPressSpring(),
@@ -420,7 +426,10 @@ fun GlassIconButton(
         interactionSource = interaction,
         indication = null,
         role = Role.Button,
-        onClick = onClick,
+        onClick = {
+          haptics?.play(Feel.Tap)
+          onClick()
+        },
       ),
     shape = CircleShape,
     elevation = 8.dp,
@@ -429,22 +438,6 @@ fun GlassIconButton(
     contentAlignment = Alignment.Center,
     content = content,
   )
-}
-
-object GlassMotion {
-  private val PressSpring = spring<Float>(
-    dampingRatio = 0.70f,
-    stiffness = 420f,
-  )
-
-  private val IconPressSpring = spring<Float>(
-    dampingRatio = 0.74f,
-    stiffness = 500f,
-  )
-
-  fun pressSpring() = PressSpring
-
-  fun iconPressSpring() = IconPressSpring
 }
 
 @Composable
@@ -472,8 +465,19 @@ fun Modifier.glassChrome(
   palette: GlassPalette,
   borderWidth: Dp = 1.dp,
 ): Modifier {
+  val borderStroke = remember(borderWidth, palette) {
+    BorderStroke(borderWidth, glassSpecularRimBrush(palette))
+  }
+  if (solidGlass) {
+    return this
+      .clip(shape)
+      .background(palette.solidContentCard)
+      .border(borderStroke, shape)
+  }
+
   val backdrop = LocalBackdrop.current
   val density = LocalDensity.current
+  val style = GlassSettings.style
   val blurPx = with(density) { 14.dp.toPx() }
   val lensHeightPx = with(density) { 12.dp.toPx() }
   val lensAmountPx = with(density) { 24.dp.toPx() }
@@ -481,30 +485,31 @@ fun Modifier.glassChrome(
 
   val shapeProvider = remember<() -> Shape>(shape) { { shape } }
   val effectsBlock = remember<BackdropEffectScope.() -> Unit>(
+    style,
     isCornerBased,
     blurPx,
     lensHeightPx,
     lensAmountPx,
   ) {
     {
-      vibrancy()
-      blur(blurPx)
-      if (isCornerBased) {
-        lens(
-          refractionHeight = lensHeightPx,
-          refractionAmount = lensAmountPx,
-          depthEffect = true,
-          chromaticAberration = false,
-        )
-      }
+      glassEffects(
+        style = style,
+        blurPx = blurPx,
+        refractionHeightPx = if (isCornerBased) lensHeightPx else 0f,
+        refractionAmountPx = if (isCornerBased) lensAmountPx else 0f,
+        depthEffect = isCornerBased,
+      )
     }
   }
-  val bodyBrush = remember(palette) {
+  val highlightProvider = remember<() -> Highlight?>(style) {
+    { glassHighlight(style, GlassHighlightSpec) }
+  }
+  val bodyBrush = remember(palette, style.tint) {
     Brush.verticalGradient(
       colorStops = arrayOf(
-        0.0f to palette.fillTop,
-        0.48f to palette.fillMid,
-        1.0f to palette.fillBottom,
+        0.0f to palette.fillTop.glassTint(style),
+        0.48f to palette.fillMid.glassTint(style),
+        1.0f to palette.fillBottom.glassTint(style),
       ),
     )
   }
@@ -524,16 +529,13 @@ fun Modifier.glassChrome(
       drawRect(sheenBrush)
     }
   }
-  val borderStroke = remember(borderWidth, palette) {
-    BorderStroke(borderWidth, glassSpecularRimBrush(palette))
-  }
 
   return this
     .drawBackdrop(
       backdrop = backdrop,
       shape = shapeProvider,
       effects = effectsBlock,
-      highlight = GlassHighlightProvider,
+      highlight = highlightProvider,
       shadow = NoShadowProvider,
       onDrawSurface = onDrawSurfaceBlock,
     )
