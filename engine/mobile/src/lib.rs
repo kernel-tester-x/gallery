@@ -3,9 +3,9 @@ use std::path::{Component, Path, PathBuf};
 
 uniffi::setup_scaffolding!();
 
-const VISIBLE_END_TAGS: [&str; 2] = ["<tool>", "<think>"];
+const HIDDEN_TAGS: [&str; 2] = ["<tool>", "<think>"];
 
-const CODING_KEYWORDS: &[&str] = &[
+const CODING_KEYWORDS: [&str; 33] = [
     "create ",
     "write file",
     "edit ",
@@ -15,12 +15,6 @@ const CODING_KEYWORDS: &[&str] = &[
     "read file",
     "run ",
     "execute ",
-    "build ",
-    "compile ",
-    "fix ",
-    "debug ",
-    "refactor ",
-    "install ",
     "terminal",
     "shell",
     "command",
@@ -40,10 +34,10 @@ const CODING_KEYWORDS: &[&str] = &[
     ".c",
     ".cpp",
     ".php",
-    ".sh",
     ".html",
     ".json",
     ".zip",
+    ".sh",
     "uploads/",
 ];
 
@@ -127,6 +121,14 @@ pub fn parse_sse_line(raw_line: String) -> SseDelta {
         }
     };
 
+    if payload.is_empty() {
+        return SseDelta {
+            done: false,
+            content: String::new(),
+            reasoning: String::new(),
+        };
+    }
+
     if payload == "[DONE]" {
         return SseDelta {
             done: true,
@@ -148,7 +150,7 @@ pub fn parse_sse_line(raw_line: String) -> SseDelta {
 
     let delta = parsed
         .choices
-        .and_then(|mut c| if c.is_empty() { None } else { Some(c.remove(0)) })
+        .and_then(|c| c.into_iter().next())
         .and_then(|c| c.delta);
 
     match delta {
@@ -185,12 +187,12 @@ pub fn parse_tool_call(text: String) -> Option<ToolCall> {
 }
 
 /// Returns the UTF-16 code-unit index up to which streamed assistant text is safe
-/// for Kotlin `String.substring(0, idx)` without flashing `<tool>`, `<think>`,
-/// or any trailing partial prefix of those tags.
+/// for Kotlin `String.substring(0, idx)` without flashing `<tool>`, `<think>`, or any
+/// trailing partial prefix (e.g. `<`, `<t`, `<to`, `<th`) of those tags.
 #[uniffi::export]
 pub fn safe_visible_end(text: String) -> u32 {
     let mut byte_limit = text.len();
-    for tag in VISIBLE_END_TAGS {
+    for tag in HIDDEN_TAGS {
         if let Some(idx) = text.find(tag) {
             if idx < byte_limit {
                 byte_limit = idx;
@@ -198,12 +200,12 @@ pub fn safe_visible_end(text: String) -> u32 {
         }
     }
 
-    let prefix_slice = &text[..byte_limit];
-    for tag in VISIBLE_END_TAGS {
-        let max_k = (tag.len() - 1).min(prefix_slice.len());
+    let visible = &text[..byte_limit];
+    for tag in HIDDEN_TAGS {
+        let max_k = (tag.len() - 1).min(visible.len());
         for k in (1..=max_k).rev() {
-            if prefix_slice.ends_with(&tag[..k]) {
-                let candidate = prefix_slice.len() - k;
+            if visible.ends_with(&tag[..k]) {
+                let candidate = visible.len() - k;
                 if candidate < byte_limit {
                     byte_limit = candidate;
                 }
@@ -212,11 +214,11 @@ pub fn safe_visible_end(text: String) -> u32 {
         }
     }
 
-    let visible = &text[..byte_limit];
-    if visible.is_ascii() {
-        byte_limit as u32
+    let prefix = &text[..byte_limit];
+    if prefix.is_ascii() {
+        prefix.len() as u32
     } else {
-        visible.encode_utf16().count() as u32
+        prefix.encode_utf16().count() as u32
     }
 }
 
@@ -224,10 +226,11 @@ pub fn safe_visible_end(text: String) -> u32 {
 /// to streaming chat without the coding agent system prompt overhead.
 #[uniffi::export]
 pub fn is_coding_task_prompt(prompt: String) -> bool {
-    let lower = prompt.trim().to_lowercase();
-    if lower.len() < 4 {
+    let trimmed = prompt.trim();
+    if trimmed.len() < 4 {
         return false;
     }
+    let lower = trimmed.to_lowercase();
     CODING_KEYWORDS.iter().any(|kw| lower.contains(kw))
 }
 
@@ -273,6 +276,7 @@ mod tests {
         assert_eq!(r.reasoning, "step 1");
 
         assert!(parse_sse_line("data: [DONE]".to_string()).done);
+        assert!(!parse_sse_line("data:   ".to_string()).done);
     }
 
     #[test]
@@ -287,8 +291,9 @@ mod tests {
     fn routes_plain_chat_fast() {
         assert!(!is_coding_task_prompt("hi".to_string()));
         assert!(!is_coding_task_prompt("hello how are you".to_string()));
+        assert!(!is_coding_task_prompt("write a short poem about rain".to_string()));
         assert!(is_coding_task_prompt("create hello.py and run it".to_string()));
-        assert!(is_coding_task_prompt("list files in workspace".to_string()));
+        assert!(is_coding_task_prompt("write file notes.txt".to_string()));
     }
 
     #[test]
@@ -301,13 +306,19 @@ mod tests {
     }
 
     #[test]
-    fn safe_visible_end_handles_utf16_emoji_and_partial_tags() {
+    fn safe_visible_end_handles_utf16_and_partial_tags() {
         // "Hi 🚀 " = 3 + 2 (UTF-16 surrogate pair) + 1 = 6 UTF-16 code units
         let s = "Hi 🚀 <tool>{\"name\":\"run\"}</tool>".to_string();
         assert_eq!(safe_visible_end(s), 6);
 
-        assert_eq!(safe_visible_end("Hi 🚀 <to".to_string()), 6);
-        assert_eq!(safe_visible_end("Answer <thi".to_string()), 7);
-        assert_eq!(safe_visible_end("a < b".to_string()), 5);
+        // Partial trailing prefixes of <tool> and <think>
+        assert_eq!(safe_visible_end("Hello <".to_string()), 6);
+        assert_eq!(safe_visible_end("Hello <to".to_string()), 6);
+        assert_eq!(safe_visible_end("Hello <thi".to_string()), 6);
+        assert_eq!(safe_visible_end("Hi 🚀 <th".to_string()), 6);
+
+        // Non-matching prose with `<tool` should not be truncated mid-sentence
+        let prose = "Use a <toolkit> for builds".to_string();
+        assert_eq!(safe_visible_end(prose.clone()), prose.len() as u32);
     }
 }

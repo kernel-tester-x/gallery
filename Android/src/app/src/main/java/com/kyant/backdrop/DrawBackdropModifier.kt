@@ -298,20 +298,20 @@ private class DrawBackdropNode(
         val layer = graphicsLayer
         if (layer != null) {
             val padding = padding
+            val recordWidth = size.width.toInt() + padding.toInt() * 2
+            val recordHeight = size.height.toInt() + padding.toInt() * 2
+            if (recordWidth > 0 && recordHeight > 0) {
+                recordLayer(
+                    layer,
+                    size = IntSize(recordWidth, recordHeight),
+                    block = recordBackdropBlock
+                )
 
-            recordLayer(
-                layer,
-                size = IntSize(
-                    size.width.toInt() + padding.toInt() * 2,
-                    size.height.toInt() + padding.toInt() * 2
-                ),
-                block = recordBackdropBlock
-            )
-
-            layer.topLeft =
-                if (padding != 0f) IntOffset(-padding.toInt(), -padding.toInt())
-                else IntOffset.Zero
-            drawLayer(layer)
+                layer.topLeft =
+                    if (padding != 0f) IntOffset(-padding.toInt(), -padding.toInt())
+                    else IntOffset.Zero
+                drawLayer(layer)
+            }
         }
     }
 
@@ -434,6 +434,7 @@ private class DrawBackdropNode(
         }
 
         effectScope.reset()
+        settleJob?.cancel()
         settleJob = null
         pendingCoordinates = null
         throttle = null

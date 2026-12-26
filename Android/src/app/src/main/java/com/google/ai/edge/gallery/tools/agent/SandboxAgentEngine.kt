@@ -3,7 +3,6 @@ package com.google.ai.edge.gallery.tools.agent
 import android.content.Context
 import com.google.ai.edge.gallery.tools.runtime.SandboxRuntime
 import com.google.ai.edge.gallery.tools.rust.RustEngineBridge
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -79,7 +78,7 @@ Rules:
     for (step in 0 until MAX_STEPS) {
       if (isStopped()) break
       var sentLen = 0
-      var suppressStream = false
+      var hiddenTagStarted = false
       val reply = runCatching {
         streamCompletion(
           messages = messages,
@@ -90,25 +89,22 @@ Rules:
           topP = topP,
           isStopped = isStopped,
           onThinkingStatus = { onStatus("Thinking...") },
-        ) { full ->
-          if (suppressStream) return@streamCompletion
-          val pending = full.substring(sentLen)
-          val safeCount = safeVisibleEnd(pending)
-          if (safeCount > 0) {
-            val chunk = pending.substring(0, safeCount)
-            sentLen += safeCount
-            finalReply.append(chunk)
-            onDelta(chunk)
-          }
-          if (
-            full.regionMatches(sentLen, "<tool>", 0, 6) ||
-            full.regionMatches(sentLen, "<think>", 0, 7)
-          ) {
-            suppressStream = true
+        ) { fullBuffer ->
+          if (!hiddenTagStarted) {
+            val tail = fullBuffer.substring(sentLen)
+            val safeDelta = safeVisibleEnd(tail)
+            if (safeDelta > 0) {
+              val chunk = tail.substring(0, safeDelta)
+              sentLen += safeDelta
+              finalReply.append(chunk)
+              onDelta(chunk)
+            }
+            if (tail.indexOf("<tool>") >= 0 || tail.indexOf("<think>") >= 0) {
+              hiddenTagStarted = true
+            }
           }
         }
       }.getOrElse { err ->
-        if (err is CancellationException) throw err
         return@withContext Result.failure(err)
       }
 
@@ -177,7 +173,7 @@ Rules:
     Result.success(finalReply.toString())
   }
 
-  /** Stop streaming before `<tool>`, `<think>`, or a partial prefix of either tag. */
+  /** Stop streaming before `<tool>`, `<think>`, or a trailing partial prefix of those tags. */
   internal fun safeVisibleEnd(text: String): Int = RustEngineBridge.safeVisibleEnd(text)
 
   /** Merge consecutive same-role messages so strict chat templates never reject payloads. */
@@ -301,7 +297,7 @@ Rules:
     topP: Double,
     isStopped: () -> Boolean,
     onThinkingStatus: () -> Unit,
-    onProgress: (StringBuilder) -> Unit,
+    onBufferUpdated: (StringBuilder) -> Unit,
   ): String {
     val payload = JSONObject()
       .put("model", "local")
@@ -343,7 +339,7 @@ Rules:
           }
           if (delta.content.isNotEmpty()) {
             full.append(delta.content)
-            onProgress(full)
+            onBufferUpdated(full)
           }
         }
       }
